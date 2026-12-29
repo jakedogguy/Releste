@@ -1,121 +1,65 @@
-# Releste — Reinforcement Learning para Celeste Classic (PICO-8)
+# Releste
 
-**Releste** es un proyecto de aprendizaje por refuerzo (Reinforcement Learning) en Python para entrenar agentes capaces de jugar y hacer *speedrun* de **Celeste Classic (versión PICO-8)** desde 100m hasta la cima (3000m / Summit), diseñado desde cero para entrenar de forma intercambiable en:
+RL (PPO) para **Celeste Classic (PICO-8)** con motor nativo en C (>700k fps/core), telemetría `.csv`, gráficas automáticas e interfaz web en vivo.
 
-1. **PC local con Ubuntu 24.04 + GPU AMD ROCm** (entrenamiento ilimitado y pruebas locales).
-2. **Google Colab con créditos de cómputo (200 créditos del plan Google AI)** en GPU **T4 / L4 / A100** con sincronización automática a Google Drive.
-
----
-
-## Por qué esta arquitectura (Recomendación técnica)
-
-El gist oficial en formato `.lua` (`sherjilozair/celeste.lua`) contiene **solo la lógica del juego**, pero **no incluye** las secciones binarias del cartucho PICO-8 (`__map__` con los 30 niveles, `__gff__` con los flags de colisión/hielo ni `__gfx__` con los sprites). Además, emular Lua o capturar pantalla en tiempo real es demasiado lento para RL.
-
-La mejor solución técnica que implementa **Releste** es:
-- **Motor nativo en C (`csrc/releste_bridge.c` + `lemon32767/ccleste`)**: traducción fiel 1:1 del código Lua original de PICO-8 a C puro con físicas exactas, los 30 niveles (`tilemap.h`) y sprites auténticos (`gfx.bmp`), compilado como librería compartida (`libreleste.so`) sin dependencias de SDL/X11.
-  - Rendimiento medido: **>700,000 frames/segundo por núcleo** (varios millones de frames/s en paralelo).
-  - Conservamos también el gist original `assets/reference/celeste.lua` como referencia de físicas.
-- **Observación semántica híbrida (CNN ligera + MLP)** en vez de píxeles RGB brutos:
-  - `grid (6, 16, 16)`: canales exactos extraídos de memoria (sólidos, hielo, pinchos, muelles/globos/plataformas, fresas/llaves/cofres/bandera, posición del jugador).
-  - `vec (24,)`: cinemática exacta (posición, velocidad, `djump`, `dash_time`, `grace`/coyote time, `jbuffer`, contacto con paredes/suelo, nivel).
-  - Resultado: convergencia **10x–50x más rápida** que un CNN sobre RGB 128×128 y compatible con PPO en ROCm y Colab.
-- **Currículum automático (100m → 3000m)**: desbloquea el siguiente nivel cuando la tasa de superación supera el 70%, mezclando 70% nivel frontera + 30% repaso de salas anteriores para evitar olvido catastrófico.
-- **Telemetría en `.csv`, récords y gráficas automáticas**:
-  - `training_metrics.csv`: evolución episodio a episodio.
-  - `best_attempts.csv`: Top-K mejores intentos (altitud, salas completadas, frames, tiempo, recompensa y ruta al replay determinista `.replay.json`).
-  - `level_summary.csv`: tasa de éxito y mejor tiempo por cada sala.
-  - Gráficas automáticas `.png` + **replays animados `.gif`** del mejor intento en pixel-art PICO-8 auténtico.
-
----
-
-## Estructura del repositorio
-
-```text
-Releste/
-├── configs/
-│   ├── local_rocm.yaml          # Preset Ubuntu 24.04 + AMD ROCm
-│   ├── colab_t4.yaml            # Preset económico Colab T4
-│   ├── colab_l4_a100.yaml       # Preset alto rendimiento Colab L4/A100
-│   └── smoke_test.yaml          # Verificación rápida (<30s)
-├── csrc/
-│   └── releste_bridge.c         # Puente C de alto rendimiento + renderer 128x128 headless
-├── docs/
-│   ├── ARQUITECTURA.md          # Diseño técnico, observaciones, acciones y recompensas
-│   ├── GUIA_ROCM_UBUNTU24.md    # Instalación y ajuste de AMD ROCm en Ubuntu 24.04
-│   ├── GUIA_COLAB_CREDITOS.md   # Estrategia para exprimir los 200 créditos de Colab
-│   └── figures/                 # Gráficas y capturas de ejemplo
-├── notebooks/
-│   └── releste_colab.ipynb      # Notebook listo para abrir en Google Colab
-├── results/                     # Resúmenes .csv ligeros listos para versionar
-├── scripts/
-│   ├── setup_local.sh           # Instalación completa local (uv + PyTorch + motor C)
-│   ├── setup_rocm_ubuntu24.sh   # Diagnóstico de GPU AMD ROCm
-│   ├── setup_assets.py          # Descarga ccleste + celeste.lua gist
-│   └── build_engine.py          # Compila src/releste/engine/libreleste.so
-├── src/releste/
-│   ├── engine/                  # Wrapper ctypes de libreleste.so
-│   ├── env/                     # Entorno Gymnasium, acciones, recompensas, currículum
-│   ├── tracking/                # Logger CSV, leaderboard de mejores intentos y replays
-│   ├── training/                # PPO, extractor CNN+MLP, autodetección ROCm/CUDA/CPU
-│   ├── visualization/           # Gráficas matplotlib y renderizador GIF
-│   └── cli.py                   # Comandos releste-train/eval/plot/replay/info
-└── tests/
-    └── test_releste.py          # Suite pytest completa
-```
-
----
-
-## Inicio rápido (Local Ubuntu 24.04 + ROCm)
+## 1. Preparar entorno (cualquier dispositivo)
 
 ```bash
-# 1. Preparación automática (instala uv, .venv, PyTorch ROCm/CPU, assets de Celeste y compila el motor C)
-chmod +x scripts/setup_local.sh scripts/setup_rocm_ubuntu24.sh
-./scripts/setup_local.sh --backend rocm   # o --backend cpu para probar sin GPU
+git clone https://github.com/jakedogguy/Releste.git
+cd Releste
 
-# 2. Activar entorno y comprobar hardware
-source .venv/bin/activate
-releste-info
+# Autodetección (ROCm / CUDA / CPU)
+./scripts/setup_local.sh
 
-# 3. Prueba rápida de verificación (~15-30s)
-releste-train --config configs/smoke_test.yaml --run-name smoke_check --mirror-results results/smoke_check
-
-# 4. Entrenamiento real en local con ROCm
-releste-train --config configs/local_rocm.yaml --run-name rocm_run_01
+# O elige backend explícito:
+./scripts/setup_local.sh --backend rocm   # AMD ROCm (Ubuntu 24.04)
+./scripts/setup_local.sh --backend cuda   # NVIDIA CUDA
+./scripts/setup_local.sh --backend cpu    # Solo CPU
 ```
 
----
+## 2. Entrenar
 
-## Inicio rápido (Google Colab — 200 créditos)
+```bash
+# Prueba rápida (~30s)
+./scripts/train.sh smoke
 
-1. Sube o abre [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) en Google Colab.
-2. Selecciona acelerador **L4** (mejor relación rendimiento/créditos para este modelo) o **T4** para pruebas.
-3. Ejecuta las celdas en orden: el notebook monta Google Drive, compila el motor C en <2s y sincroniza checkpoints, `.csv`, gráficas y GIFs automáticamente.
-4. Para continuar un entrenamiento de Colab en tu PC local (o al revés):
-   ```bash
-   releste-train --config configs/local_rocm.yaml --resume /ruta/al/latest.zip --run-name rocm_continued
-   ```
+# AMD ROCm en local (Ubuntu 24.04)
+./scripts/train.sh rocm mi_run_rocm
+# (Si tu GPU Radeon requiere override GFX, ej. RX 6000:)
+HSA_OVERRIDE_GFX_VERSION=10.3.0 ./scripts/train.sh rocm mi_run_rocm
 
----
+# NVIDIA CUDA
+./scripts/train.sh cuda mi_run_cuda
 
-## Comandos disponibles (CLI)
+# CPU
+./scripts/train.sh cpu mi_run_cpu
 
-| Comando | Descripción |
-|---|---|
-| `releste-info` | Muestra el acelerador detectado (ROCm/HIP, CUDA o CPU), VRAM y versión de PyTorch. |
-| `releste-train --config <yaml>` | Lanza entrenamiento PPO con registro CSV, checkpoints, gráficas y GIF del mejor intento. |
-| `releste-eval --model <zip> --level 0 --mode full_run --save-gif out.gif` | Evalúa un modelo guardado y genera GIF del mejor intento. |
-| `releste-plot runs/run_a runs/run_b` | Regenera gráficas de un run o compara varios runs (ej. ROCm vs Colab) en un solo gráfico. |
-| `releste-replay <archivo.replay.json> --out demo.gif` | Reconstruye un intento guardado frame a frame en GIF pixel-art PICO-8. |
+# Reanudar un entrenamiento desde cualquier checkpoint (ej. traído de Colab o ROCm)
+./scripts/train.sh rocm mi_run_continuado --resume runs/<run>/checkpoints/latest.zip
+```
 
----
+### Google Colab (200 créditos)
+Abre [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) en Colab (GPU **L4** recomendada), monta Drive y ejecuta las celdas. Guarda checkpoints, `.csv`, gráficas y GIFs automáticamente en Drive.
 
-## Documentación detallada
+## 3. Ver al agente jugar en vivo (Interfaz UI)
 
-- [Arquitectura técnica y diseño del entorno RL](docs/ARQUITECTURA.md)
-- [Guía de AMD ROCm en Ubuntu 24.04 LTS](docs/GUIA_ROCM_UBUNTU24.md)
-- [Guía de optimización de los 200 créditos de Google Colab](docs/GUIA_COLAB_CREDITOS.md)
+```bash
+./scripts/ui.sh
+# Abre http://localhost:8765 en tu navegador (funciona en Ubuntu, WSL2 y SSH)
+```
 
-## Créditos y licencias
+Muestra en directo al agente intentando pasarse el juego (100m → 3000m Summit), intentos, muertes, salas completadas, fresas, mando PICO-8, gráfica de evolución y replays guardados. Además **auto-recarga** el checkpoint mientras entrenas en otra terminal.
 
-- Código de Releste bajo licencia MIT.
-- Celeste Classic (PICO-8) creado por Matt Thorson & Noel Berry; port C de referencia por `lemon32767/ccleste` y gist Lua de referencia por `sherjilozair`. Los archivos del juego no se redistribuyen en el repositorio y se descargan localmente mediante `scripts/setup_assets.py`.
+## 4. Gráficas, evaluación y replays
+
+```bash
+source .venv/bin/activate
+releste-info                                                  # Verificar GPU/ROCm/CUDA
+releste-plot runs/<run_a> runs/<run_b>                        # Gráficas o comparativa ROCm vs Colab
+releste-eval --model runs/<run>/checkpoints/best_model.zip --mode full_run --save-gif best.gif
+releste-replay runs/<run>/replays/<archivo>.replay.json --out intento.gif
+```
+
+## Documentación
+
+- [Arquitectura técnica](docs/ARQUITECTURA.md) · [Guía ROCm Ubuntu 24.04 / WSL2](docs/GUIA_ROCM_UBUNTU24.md) · [Guía 200 créditos Colab](docs/GUIA_COLAB_CREDITOS.md)

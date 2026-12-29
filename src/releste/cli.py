@@ -11,6 +11,7 @@ from rich.table import Table
 
 from releste.training.device import detect_hardware
 from releste.training.trainer import evaluate, train
+from releste.ui.server import run_ui_server
 from releste.visualization.plots import generate_all_plots, plot_run_comparison
 from releste.visualization.replay import render_replay_gif
 
@@ -115,3 +116,37 @@ def main_replay() -> None:
     args = parser.parse_args()
     out = render_replay_gif(args.replay_json, args.out, scale=args.scale, fps=args.fps)
     console.print(f"[green]Saved replay GIF:[/green] {out}")
+
+
+def main_ui() -> None:
+    parser = argparse.ArgumentParser(description="Launch the Releste live viewer web UI.")
+    parser.add_argument("--host", type=str, default="0.0.0.0", help="Bind host.")
+    parser.add_argument("--port", type=int, default=8765, help="HTTP port.")
+    parser.add_argument("--model", type=Path, default=None, help="Initial checkpoint .zip to load.")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="auto",
+        choices=["auto", "cuda", "rocm", "cpu"],
+        help="Inference device.",
+    )
+    parser.add_argument(
+        "--no-auto-reload",
+        action="store_true",
+        help="Disable automatic checkpoint reload while training.",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path.cwd(),
+        help="Project root for discovering runs/checkpoints/replays.",
+    )
+    args = parser.parse_args()
+    run_ui_server(
+        project_root=args.root.resolve(),
+        host=args.host,
+        port=args.port,
+        initial_model=args.model,
+        device=args.device,
+        auto_reload=not args.no_auto_reload,
+    )

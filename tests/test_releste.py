@@ -135,3 +135,31 @@ def test_tracker_csv_plots_and_replay(tmp_path: Path) -> None:
     snap_out = run_dir / "plots" / "room0.png"
     render_room_snapshot(0, snap_out, scale=2)
     assert snap_out.exists() and snap_out.stat().st_size > 1000
+
+
+def test_live_ui_session_and_controls(tmp_path: Path) -> None:
+    import time
+
+    from releste.ui.server import LiveSession
+
+    session = LiveSession(project_root=tmp_path, initial_model=None, device="cpu", auto_reload=False)
+    try:
+        # Let background simulation advance several frames
+        time.sleep(0.25)
+        snap = session.get_snapshot()
+        assert snap["seq"] > 0
+        assert len(snap["frame_b64"]) > 100
+        assert snap["attempt"] >= 1
+        assert snap["level_name"] == "100m"
+
+        # Test pause, step, mode switch, and continuous climb toggle
+        s2 = session.update_control({"paused": True, "continuous_climb": True, "start_level": 1})
+        assert s2["paused"] is True
+        assert s2["continuous_climb"] is True
+        assert s2["level_idx"] == 1
+
+        seq_before = s2["seq"]
+        s3 = session.update_control({"action": "step_once"})
+        assert s3["seq"] > seq_before
+    finally:
+        session.stop()
