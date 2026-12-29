@@ -18,7 +18,7 @@ if [[ -e /dev/kfd ]]; then
 else
   echo "[AVISO] No se encontró /dev/kfd."
   echo "Si estás en tu host físico Ubuntu 24.04 con GPU AMD, instala amdgpu-dkms + ROCm:"
-  echo "  Ver docs/GUIA_ROCM_UBUNTU24.md"
+  echo "  https://rocm.docs.amd.com/projects/install-on-linux/en/latest/"
 fi
 
 if command -v rocminfo >/dev/null 2>&1; then

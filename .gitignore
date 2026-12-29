@@ -20,7 +20,7 @@ build/
 assets/ccleste/
 assets/reference/
 
-# Heavy training runs & checkpoints (keep lightweight summary CSVs/plots in results/ and docs/figures/)
+# Heavy training runs & checkpoints (keep lightweight summary CSVs/plots in results/)
 runs/
 *.zip
 *.pt
