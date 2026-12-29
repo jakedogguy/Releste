@@ -1,5 +1,4 @@
-import { el } from "./pencil.js";
-import { num } from "./words.js";
+import { el, seconds } from "./format.js";
 
 const FPS = 30;
 const FRAME = 8192; // 128 x 128 pixels, two per byte
@@ -51,7 +50,8 @@ export class Player {
   load(bytes, path, level) {
     this.data = bytes;
     this.path = path;
-    this.level = level;
+    this.level = this.shownLevel = level;
+    this.others = [];
     this.count = path.length;
     this.ui.scrub.max = this.count - 1;
     this.drawTrails();
@@ -66,7 +66,8 @@ export class Player {
 
   setPlaying(on) {
     this.playing = on;
-    this.ui.play.textContent = on ? "Pausa" : "Ver";
+    this.ui.play.classList.toggle("playing", on);
+    this.ui.play.setAttribute("aria-label", on ? "Pause" : "Play");
     cancelAnimationFrame(this.raf);
     if (!on) return;
     let last = performance.now();
@@ -91,7 +92,8 @@ export class Player {
     this.frame = frame;
     this.paint(frame);
     this.ui.scrub.value = frame;
-    this.ui.clock.textContent = `${num(frame / FPS)} s`;
+    this.ui.scrub.style.setProperty("--at", `${(frame / Math.max(1, this.count - 1)) * 100}%`);
+    this.ui.clock.textContent = seconds(frame / FPS);
     if (this.path && this.current) {
       const level = this.path[frame]?.[0] ?? this.shownLevel ?? this.level;
       if (level !== this.shownLevel) { this.shownLevel = level; this.drawTrails(); }

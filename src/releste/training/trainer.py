@@ -106,9 +106,9 @@ class RelesteCallback(BaseCallback):
                     self.training_env.env_method("set_curriculum_level", new_lvl)
                     if self.verbose:
                         print(
-                            f"Sala de {LEVEL_NAMES.get(new_lvl - 1, new_lvl)} dominada. "
-                            f"Se abre la de {LEVEL_NAMES.get(new_lvl, new_lvl)} "
-                            f"(intento {self.tracker.attempts}, paso {self.num_timesteps})."
+                            f"Room {LEVEL_NAMES.get(new_lvl - 1, new_lvl)} mastered. "
+                            f"Unlocked {LEVEL_NAMES.get(new_lvl, new_lvl)} "
+                            f"(attempt {self.tracker.attempts}, step {self.num_timesteps})."
                         )
 
             # Save best model checkpoint whenever overall best record improves
@@ -253,17 +253,16 @@ def train(
 
     if resume_path is not None:
         model = PPO.load(str(resume_path), env=vec_env, device=DEVICE)
-        print(f"Retomando la subida desde {resume_path}, en el paso {model.num_timesteps}.")
+        print(f"Resuming from {resume_path} at step {model.num_timesteps}.")
         if curriculum is not None:
             if restore_curriculum(curriculum, resume_path, model.num_timesteps):
                 vec_env.env_method("set_curriculum_level", curriculum.current_frontier)
             else:
-                print("No encuentro el historial de ese checkpoint.")
-            print(f"Sigue en la sala de {LEVEL_NAMES[curriculum.current_frontier]}.")
+                print("No curriculum history found for this checkpoint.")
+            print(f"Current room: {LEVEL_NAMES[curriculum.current_frontier]}.")
     else:
         print(
-            f"Empieza la subida '{run_id}': {total_timesteps} pasos con {n_envs} escaladores "
-            f"a la vez."
+            f"Starting '{run_id}': {total_timesteps} steps, {n_envs} environments."
         )
         model = PPO(
             policy="MultiInputPolicy",
@@ -287,7 +286,7 @@ def train(
     # Resuming keeps counting from the checkpoint; the viewer needs the final figure.
     meta["target_timesteps"] = total_timesteps + (model.num_timesteps if resume_path else 0)
     (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    print(f"Para verla en el navegador, en otra terminal: releste-watch {run_dir}\n")
+    print(f"To watch it, run in another terminal: releste-watch {run_dir}\n")
 
     cb = RelesteCallback(
         tracker=tracker,
@@ -308,13 +307,13 @@ def train(
     finally:
         vec_env.close()
 
-    print(f"\nSubida terminada tras {tracker.attempts} intentos. Todo está en {run_dir}")
+    print(f"\nFinished after {tracker.attempts} attempts. Saved in {run_dir}")
     if tracker.best_overall is not None:
         b = tracker.best_overall
-        result = "la superó" if b.success else f"llegó a {b.altitude_m:.0f} m"
+        result = "cleared" if b.success else f"reached {b.altitude_m:.0f} m"
         print(
-            f"Mejor intento: el {b.episode}, en la sala de {b.level_name}; {result} "
-            f"en {b.time_s:.1f} s (recompensa {b.reward:.1f})."
+            f"Best attempt: #{b.episode}, room {b.level_name}, {result} "
+            f"in {b.time_s:.1f} s (reward {b.reward:.1f})."
         )
     return run_dir
 

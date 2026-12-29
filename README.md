@@ -42,7 +42,11 @@ In another terminal, while it trains:
 releste-watch
 ```
 
-Open http://localhost:8420 to see the climb live: the current room, the best attempts replayed, and where the agent gets stuck. The interface is in Spanish.
+Open http://localhost:8420 to follow the climb live:
+
+- **Rooms:** 30 bars, one per room. Pink means cleared. Click or drag to pick one.
+- **Room:** the best attempts replayed, the height of the last 40, and the clears left to unlock the next room.
+- **History:** every attempt by height, clear rate or reward. Point at one to read it.
 
 ## Other commands
 
@@ -57,4 +61,4 @@ Open http://localhost:8420 to see the climb live: the current room, the best att
 
 Celeste Classic was created by Maddy Thorson and Noel Berry. Its files are not included in this repository; the setup script downloads them.
 
-Releste is MIT licensed. The bundled fonts, Shantell Sans and Alegreya Sans, use the SIL Open Font License.
+Releste is MIT licensed.

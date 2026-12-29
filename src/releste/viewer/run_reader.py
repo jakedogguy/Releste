@@ -29,8 +29,6 @@ class _Room:
         self.recent: deque[tuple[float, int]] = deque(maxlen=RECENT_PER_ROOM)
         self.records: list[dict[str, Any]] = []
         self.best_key: tuple | None = None
-        self.noted_height = 0.0
-        self.noted_time = 0.0
 
 
 class RunReader:
@@ -60,7 +58,7 @@ class RunReader:
         self.frontier = 0
         self.wall_before = 0.0
         self.rooms: dict[int, _Room] = {}
-        self.notes: list[dict[str, Any]] = []
+        self.opened: list[tuple[int, int]] = []  # (attempt, level) of each new room
         # Both series halve their resolution when full: cost stays flat on long runs.
         self.bucket_size = 1
         self.buckets: list[list[float]] = []
@@ -115,17 +113,6 @@ class RunReader:
             except ValueError:
                 continue
 
-    def _note(self, kind: str, row: dict[str, float], **extra: Any) -> None:
-        self.notes.append(
-            {
-                "kind": kind,
-                "attempt": self.count,
-                "level": int(row["start_level"]),
-                "wall": self.wall_before + row["wall_time_s"],
-                **extra,
-            }
-        )
-
     def _add(self, row: dict[str, float]) -> None:
         # Resuming goes back to the checkpoint's step; older runs also restarted their counters.
         last = self.last
@@ -133,7 +120,6 @@ class RunReader:
             if row["wall_time_s"] < last["wall_time_s"]:
                 self.wall_before += last["wall_time_s"]
             self.pace.clear()
-            self._note("resumed", row)
         self.count += 1
         level = int(row["start_level"])
         cleared = row["success"] > 0
@@ -148,17 +134,8 @@ class RunReader:
 
         if cleared:
             room.clears += 1
-            if room.clears == 1:
-                self._note("first_clear", row, time=row["time_s"], tries=room.attempts)
-                room.noted_time = row["time_s"]
-            elif row["time_s"] <= room.noted_time * 0.8:
-                self._note("faster", row, time=row["time_s"], before=room.noted_time)
-                room.noted_time = row["time_s"]
             if room.best_time is None or row["time_s"] < room.best_time:
                 room.best_time = row["time_s"]
-        elif not room.clears and height >= room.noted_height + 15:
-            self._note("higher", row, altitude=row["altitude_m"])
-            room.noted_height = height
 
         # Same ordering as AttemptRecord.sort_key: every record here has a saved replay.
         key = (
@@ -185,7 +162,7 @@ class RunReader:
 
         frontier = int(row["curriculum_level"])
         if self.last and frontier > self.frontier:
-            self._note("opened", {**row, "start_level": frontier})
+            self.opened.append((self.count, frontier))
         self.frontier = frontier
         self.record_altitude = max(self.record_altitude, row["altitude_m"])
         self.pace.append((row["step"], row["wall_time_s"]))
@@ -317,5 +294,5 @@ class RunReader:
             "series": series,
             "bucketSize": self.bucket_size,
             "points": self.points,
-            "notes": self.notes[-60:][::-1],
+            "opened": self.opened,
         }
