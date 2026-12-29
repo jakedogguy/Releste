@@ -1,0 +1,36 @@
+# Python & Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Compiled native binaries (rebuilt per platform via scripts/build_engine.py)
+*.so
+*.dll
+*.dylib
+*.o
+
+# Downloaded third-party game assets (fetched via scripts/setup_assets.py)
+assets/ccleste/
+assets/reference/
+
+# Heavy training runs & checkpoints (keep lightweight summary CSVs/plots in results/ and docs/figures/)
+runs/
+*.zip
+*.pt
+*.pth
+*.mp4
+*.avi
+tensorboard_logs/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

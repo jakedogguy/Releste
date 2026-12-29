@@ -1,0 +1,58 @@
+# Preset económico para Google Colab (GPU T4: ~1.5 - 2.0 créditos/hora)
+# Ideal para iterar recompensas y entrenar los primeros 10-15 niveles consumiendo pocos créditos.
+experiment_name: releste_colab_t4
+
+env:
+  mode: curriculum
+  start_level: 0
+  max_level: 29
+  frame_skip: 2
+  max_steps_per_room: 450
+  terminate_on_death: true
+  record_inputs: true
+  frontier_prob: 0.70
+
+curriculum:
+  window_size: 30
+  advance_threshold: 0.70
+  min_episodes_per_level: 20
+
+rewards:
+  room_clear_bonus: 15.0
+  speed_bonus_scale: 5.0
+  summit_bonus: 50.0
+  height_progress_weight: 0.08
+  exploration_cell_bonus: 0.08
+  fruit_bonus: 3.0
+  key_bonus: 3.0
+  death_penalty: -1.5
+  step_penalty: -0.005
+  stall_penalty: -0.01
+  stall_threshold_steps: 45
+
+training:
+  device: cuda
+  n_envs: 8
+  use_subproc: true
+  seed: 42
+  total_timesteps: 3000000
+  checkpoint_freq: 100000
+  plot_freq: 100000
+  top_k_attempts: 25
+  runs_dir: runs
+  verbose: 1
+
+ppo:
+  learning_rate: 0.0003
+  n_steps: 512
+  batch_size: 512
+  n_epochs: 6
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.015
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  features_dim: 256
+  pi_arch: [128, 128]
+  vf_arch: [128, 128]

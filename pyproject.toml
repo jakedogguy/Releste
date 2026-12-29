@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "releste"
+version = "0.1.0"
+description = "Reinforcement Learning framework for Celeste Classic (PICO-8) with high-speed C backend, dual ROCm/Colab training, CSV telemetry, and automated progress analytics."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Pablo (Releste Project)" }]
+dependencies = [
+    "gymnasium>=1.0.0",
+    "numpy>=1.26.0",
+    "pandas>=2.2.0",
+    "matplotlib>=3.9.0",
+    "pillow>=10.4.0",
+    "pyyaml>=6.0.1",
+    "stable-baselines3>=2.4.0",
+    "tqdm>=4.66.0",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+video = [
+    "imageio>=2.34.0",
+    "imageio-ffmpeg>=0.5.1",
+]
+
+[project.scripts]
+releste-train = "releste.cli:main_train"
+releste-eval = "releste.cli:main_eval"
+releste-plot = "releste.cli:main_plot"
+releste-replay = "releste.cli:main_replay"
+releste-info = "releste.cli:main_info"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

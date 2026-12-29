@@ -1,0 +1,16 @@
+rank,timestamp_utc,run_id,step,episode,start_level,level_name,end_level,altitude_m,rooms_cleared,frames,time_s,reward,deaths,berries,success,episode_seed,replay_file
+1,2026-12-29T17:39:46Z,smoke_baseline,4044,54,0,100m,0,87.5,0,203,6.767,8.87,1,0,False,275121931,replays/L00_ep000054_try.replay.json
+2,2026-12-29T17:39:47Z,smoke_baseline,4808,68,0,100m,0,80.47,0,120,4.0,6.44,1,0,False,392022360,replays/L00_ep000068_try.replay.json
+3,2026-12-29T17:39:51Z,smoke_baseline,8500,119,0,100m,0,78.12,0,591,19.7,9.26,1,0,False,883476449,replays/L00_ep000119_try.replay.json
+4,2026-12-29T17:39:46Z,smoke_baseline,3724,49,0,100m,0,77.34,0,551,18.367,8.96,1,0,False,1516144716,replays/L00_ep000049_try.replay.json
+5,2026-12-29T17:39:49Z,smoke_baseline,6056,86,0,100m,0,77.34,0,276,9.2,8.05,1,0,False,1709640302,replays/L00_ep000086_try.replay.json
+6,2026-12-29T17:39:44Z,smoke_baseline,960,10,0,100m,0,77.34,0,179,5.967,7.89,1,0,False,1571119608,replays/L00_ep000010_try.replay.json
+7,2026-12-29T17:39:50Z,smoke_baseline,6968,98,0,100m,0,77.34,0,173,5.767,7.025,1,0,False,598359866,replays/L00_ep000098_try.replay.json
+8,2026-12-29T17:39:46Z,smoke_baseline,3972,53,0,100m,0,77.34,0,105,3.5,6.235,1,0,False,37970091,replays/L00_ep000053_try.replay.json
+9,2026-12-29T17:39:46Z,smoke_baseline,3048,40,0,100m,0,76.56,0,158,5.267,6.745,1,0,False,1148390264,replays/L00_ep000040_try.replay.json
+10,2026-12-29T17:39:47Z,smoke_baseline,4368,61,0,100m,0,76.56,0,146,4.867,6.455,1,0,False,216974010,replays/L00_ep000061_try.replay.json
+11,2026-12-29T17:39:50Z,smoke_baseline,7556,108,0,100m,0,76.56,0,99,3.3,5.53,1,0,False,1102197907,replays/L00_ep000108_try.replay.json
+12,2026-12-29T17:39:54Z,smoke_baseline,11552,169,0,100m,0,75.78,0,181,6.033,7.245,1,0,False,1068999196,replays/L00_ep000169_try.replay.json
+13,2026-12-29T17:39:53Z,smoke_baseline,10884,160,0,100m,0,75.78,0,199,6.633,7.04,1,0,False,417983442,replays/L00_ep000160_try.replay.json
+14,2026-12-29T17:39:45Z,smoke_baseline,1188,13,0,100m,0,73.44,0,174,5.8,6.385,1,0,False,1239425791,replays/L00_ep000013_try.replay.json
+15,2026-12-29T17:39:53Z,smoke_baseline,10648,155,0,100m,0,73.44,0,106,3.533,5.595,1,0,False,1149179181,replays/L00_ep000155_try.replay.json
