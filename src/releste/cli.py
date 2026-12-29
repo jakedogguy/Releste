@@ -37,7 +37,7 @@ def main_train() -> None:
         "--device",
         type=str,
         default=None,
-        choices=["auto", "cuda", "rocm", "cpu"],
+        choices=["auto", "cuda", "rocm", "directml", "cpu"],
         help="Override compute device.",
     )
     parser.add_argument("--timesteps", type=int, default=None, help="Override total_timesteps.")
@@ -127,7 +127,7 @@ def main_ui() -> None:
         "--device",
         type=str,
         default="auto",
-        choices=["auto", "cuda", "rocm", "cpu"],
+        choices=["auto", "cuda", "rocm", "directml", "cpu"],
         help="Inference device.",
     )
     parser.add_argument(

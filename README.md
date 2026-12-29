@@ -2,64 +2,62 @@
 
 RL (PPO) para **Celeste Classic (PICO-8)** con motor nativo en C (>700k fps/core), telemetría `.csv`, gráficas automáticas e interfaz web en vivo.
 
-## 1. Preparar entorno (cualquier dispositivo)
+## 1. Preparar entorno
 
+### Windows (PowerShell — AMD RX 6600 DirectML / NVIDIA CUDA / CPU)
+> Requiere un compilador C (`winget install BrechtSanders.WinLibs.POSIX.UCRT` o Visual Studio Build Tools).
+```powershell
+git clone https://github.com/jakedogguy/Releste.git
+cd Releste
+.\scripts\setup_windows.ps1 -Backend directml   # AMD RX 6600 / DirectX 12
+# o -Backend cuda | -Backend cpu
+```
+
+### Linux Ubuntu 24.04 (AMD ROCm nativo / CUDA / CPU)
 ```bash
 git clone https://github.com/jakedogguy/Releste.git
 cd Releste
-
-# Autodetección (ROCm / CUDA / CPU)
-./scripts/setup_local.sh
-
-# O elige backend explícito:
-./scripts/setup_local.sh --backend rocm   # AMD ROCm (Ubuntu 24.04)
-./scripts/setup_local.sh --backend cuda   # NVIDIA CUDA
-./scripts/setup_local.sh --backend cpu    # Solo CPU
-```
-
-## 2. Entrenar
-
-```bash
-# Prueba rápida (~30s)
-./scripts/train.sh smoke
-
-# AMD ROCm en local (Ubuntu 24.04)
-./scripts/train.sh rocm mi_run_rocm
-# (Si tu GPU Radeon requiere override GFX, ej. RX 6000:)
-HSA_OVERRIDE_GFX_VERSION=10.3.0 ./scripts/train.sh rocm mi_run_rocm
-
-# NVIDIA CUDA
-./scripts/train.sh cuda mi_run_cuda
-
-# CPU
-./scripts/train.sh cpu mi_run_cpu
-
-# Reanudar un entrenamiento desde cualquier checkpoint (ej. traído de Colab o ROCm)
-./scripts/train.sh rocm mi_run_continuado --resume runs/<run>/checkpoints/latest.zip
+./scripts/setup_local.sh --backend rocm   # o --backend cuda | --backend cpu
 ```
 
 ### Google Colab (200 créditos)
-Abre [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) en Colab (GPU **L4** recomendada), monta Drive y ejecuta las celdas. Guarda checkpoints, `.csv`, gráficas y GIFs automáticamente en Drive.
+Abre [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) en Colab (GPU **L4** recomendada), monta Drive y ejecuta las celdas.
+
+## 2. Entrenar
+
+```powershell
+# Windows PowerShell
+.\scripts\train.ps1 smoke
+.\scripts\train.ps1 directml rx6600_run_01
+.\scripts\train.ps1 directml rx6600_cont --resume runs\<run>\checkpoints\latest.zip
+```
+
+```bash
+# Linux (ROCm / CUDA / CPU)
+./scripts/train.sh smoke
+./scripts/train.sh rocm rocm_run_01
+HSA_OVERRIDE_GFX_VERSION=10.3.0 ./scripts/train.sh rocm rocm_rx6600   # RX 6600 en Linux ROCm
+./scripts/train.sh rocm rocm_cont --resume runs/<run>/checkpoints/latest.zip
+```
 
 ## 3. Ver al agente jugar en vivo (Interfaz UI)
 
+```powershell
+.\scripts\ui.ps1   # Windows  -> http://localhost:8765
+```
 ```bash
-./scripts/ui.sh
-# Abre http://localhost:8765 en tu navegador (funciona en Ubuntu, WSL2 y SSH)
+./scripts/ui.sh    # Linux    -> http://localhost:8765
 ```
 
-Muestra en directo al agente intentando pasarse el juego (100m → 3000m Summit), intentos, muertes, salas completadas, fresas, mando PICO-8, gráfica de evolución y replays guardados. Además **auto-recarga** el checkpoint mientras entrenas en otra terminal.
-
-## 4. Gráficas, evaluación y replays
+## 4. Diagnóstico, gráficas y replays
 
 ```bash
-source .venv/bin/activate
-releste-info                                                  # Verificar GPU/ROCm/CUDA
-releste-plot runs/<run_a> runs/<run_b>                        # Gráficas o comparativa ROCm vs Colab
+releste-info                                                  # Verificar GPU/DirectML/ROCm/CUDA
+releste-plot runs/<run_a> runs/<run_b>                        # Gráficas o comparativa
 releste-eval --model runs/<run>/checkpoints/best_model.zip --mode full_run --save-gif best.gif
 releste-replay runs/<run>/replays/<archivo>.replay.json --out intento.gif
 ```
 
 ## Documentación
 
-- [Arquitectura técnica](docs/ARQUITECTURA.md) · [Guía ROCm Ubuntu 24.04 / WSL2](docs/GUIA_ROCM_UBUNTU24.md) · [Guía 200 créditos Colab](docs/GUIA_COLAB_CREDITOS.md)
+- [Arquitectura](docs/ARQUITECTURA.md) · [Guía ROCm Ubuntu 24.04 / WSL2](docs/GUIA_ROCM_UBUNTU24.md) · [Guía 200 créditos Colab](docs/GUIA_COLAB_CREDITOS.md)
