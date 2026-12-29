@@ -8,10 +8,10 @@ The game runs on a native C engine ([ccleste](https://github.com/lemon32767/ccle
 
 ## Install
 
-Requires Linux or WSL2 with `gcc`, `git` and `curl`.
+Runs on WSL2 (Ubuntu 24.04), on the CPU. You need `gcc`, `git` and `curl`.
 
 ```bash
-./scripts/setup_local.sh --backend cpu   # or rocm, cuda
+./scripts/setup.sh
 source .venv/bin/activate
 ```
 
@@ -20,11 +20,19 @@ This installs the dependencies, downloads the game files and compiles the engine
 ## Train
 
 ```bash
-releste-train --config configs/smoke_test.yaml --run-name test    # quick check
-releste-train --config configs/local_rocm.yaml --run-name climb   # full training
+releste-train --config configs/smoke_test.yaml --run-name test   # quick check
+releste-train --config configs/wsl_cpu.yaml --run-name climb     # full training
 ```
 
-Add `--device cpu` to train without a GPU. On Radeon RX 6000 cards with ROCm, set `HSA_OVERRIDE_GFX_VERSION=10.3.0`. Checkpoints, CSVs, charts and replays are saved in `runs/<run-name>/`.
+Checkpoints, CSVs, charts and replays are saved in `runs/<run-name>/`.
+
+To continue a run where it left off, with the same rooms unlocked:
+
+```bash
+releste-train --config configs/wsl_cpu.yaml --run-name climb --resume runs/climb/checkpoints/latest.zip
+```
+
+`--timesteps` sets how many steps to train; when resuming, they are added to the ones already done.
 
 ## Watch
 
@@ -43,11 +51,7 @@ Open http://localhost:8420 to see the climb live: the current room, the best att
 | `releste-eval --model <zip> --level 0` | Test a checkpoint |
 | `releste-plot runs/a runs/b` | Chart one run, or compare several |
 | `releste-replay <file.replay.json> --out demo.gif` | Export an attempt as a GIF |
-| `releste-info` | Show the detected hardware |
-
-## Google Colab
-
-Open [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) and run the cells in order.
+| `releste-info` | Show the CPU and library versions |
 
 ## Credits
 

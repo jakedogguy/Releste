@@ -24,7 +24,6 @@ rewards:
   stall_threshold_steps: 45
 
 training:
-  device: auto
   n_envs: 4
   use_subproc: true
   seed: 42

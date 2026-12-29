@@ -12,6 +12,7 @@ from releste.engine.c_engine import BTN_JUMP, BTN_RIGHT, CelesteCEngine
 from releste.env.celeste_env import CelestePico8Env, EnvConfig
 from releste.env.curriculum import CurriculumManager
 from releste.tracking.recorder import RelesteMetricsTracker
+from releste.training.trainer import restore_curriculum, train
 from releste.visualization.plots import generate_all_plots
 from releste.visualization.replay import render_replay_gif, render_room_snapshot
 
@@ -135,3 +136,59 @@ def test_tracker_csv_plots_and_replay(tmp_path: Path) -> None:
     snap_out = run_dir / "plots" / "room0.png"
     render_room_snapshot(0, snap_out, scale=2)
     assert snap_out.exists() and snap_out.stat().st_size > 1000
+
+
+def test_restore_curriculum_ignores_abandoned_branch(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    (run / "csv").mkdir(parents=True)
+    header = "step,start_level,success,curriculum_level\n"
+    first = [(i * 10, 0, 1, 0) for i in range(1, 6)] + [(60, 1, 0, 1), (500, 1, 1, 7)]
+    second = [(70, 1, 1, 1), (80, 1, 0, 1)]  # resumed from step 60
+    rows = "".join(",".join(map(str, r)) + "\n" for r in first + second)
+    (run / "csv" / "training_metrics.csv").write_text(header + rows, encoding="utf-8")
+
+    def frontier_at(step: int) -> CurriculumManager:
+        cur = CurriculumManager(window_size=5, min_episodes_per_level=5)
+        assert restore_curriculum(cur, run / "checkpoints" / "latest.zip", step)
+        return cur
+
+    assert frontier_at(40).current_frontier == 0
+    cur = frontier_at(80)
+    assert cur.current_frontier == 1
+    assert list(cur.history[1]) == [0, 1, 0]
+    assert not restore_curriculum(CurriculumManager(), tmp_path / "x" / "y" / "z.zip", 80)
+
+
+def test_resume_continues_the_same_run(tmp_path: Path) -> None:
+    cfg = tmp_path / "cfg.yaml"
+    cfg.write_text(
+        f"""
+env: {{mode: curriculum, max_steps_per_room: 40}}
+training: {{n_envs: 1, use_subproc: false, total_timesteps: 256, runs_dir: {tmp_path.as_posix()}, verbose: 0}}
+ppo: {{n_steps: 128, batch_size: 64, n_epochs: 1}}
+""",
+        encoding="utf-8",
+    )
+    run = train(cfg, run_name="r")
+    metrics = run / "csv" / "training_metrics.csv"
+    before = pd.read_csv(metrics)
+    # Pretend it had already opened the 400m room, with a record nobody will beat here.
+    before["curriculum_level"] = 3
+    before.loc[0, ["success", "rooms_cleared", "altitude_m"]] = [1, 1, 100.0]
+    before.to_csv(metrics, index=False)
+    best = pd.read_csv(run / "csv" / "best_attempts.csv")
+    best.loc[0, ["success", "rooms_cleared", "altitude_m"]] = [True, 9, 900.0]
+    best.to_csv(run / "csv" / "best_attempts.csv", index=False)
+    best_model = (run / "checkpoints" / "best_model.zip").stat().st_mtime_ns
+
+    train(cfg, run_name="r", resume_path=run / "checkpoints" / "latest.zip")
+    after = pd.read_csv(metrics)
+    new = after.iloc[len(before) :]
+    assert len(new) > 0
+    assert (new["curriculum_level"] == 3).all()
+    assert new["episode"].tolist() == list(range(len(before) + 1, len(after) + 1))
+    assert new["step"].min() > before["step"].max()
+    assert new["wall_time_s"].min() >= before["wall_time_s"].max()
+    assert pd.read_csv(run / "csv" / "level_summary.csv")["attempts"].sum() == len(after)
+    assert pd.read_csv(run / "csv" / "best_attempts.csv")["altitude_m"].max() == 900.0
+    assert (run / "checkpoints" / "best_model.zip").stat().st_mtime_ns == best_model

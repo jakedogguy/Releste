@@ -11,8 +11,6 @@ from torch import nn
 class RelesteFeaturesExtractor(BaseFeaturesExtractor):
     """Combines a compact spatial CNN over the (6, 16, 16) semantic room grid
     with an MLP over the (24,) player kinematics vector.
-
-    Designed for high throughput on both AMD ROCm and NVIDIA Colab GPUs.
     """
 
     def __init__(self, observation_space: gym.spaces.Dict, features_dim: int = 256) -> None:

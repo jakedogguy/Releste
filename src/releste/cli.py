@@ -9,7 +9,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 
-from releste.training.device import detect_hardware
+from releste.training.device import describe_machine
 from releste.training.trainer import evaluate, train
 from releste.visualization.plots import generate_all_plots, plot_run_comparison
 from releste.visualization.replay import render_replay_gif
@@ -18,11 +18,10 @@ console = Console()
 
 
 def main_info() -> None:
-    hw = detect_hardware()
     table = Table(title="Con qué va a entrenar", box=None, title_justify="left")
     table.add_column("Dato", no_wrap=True)
     table.add_column("Valor", style="bold")
-    for k, v in hw.to_dict().items():
+    for k, v in describe_machine().items():
         table.add_row(k, str(v))
     console.print(table)
 
@@ -32,20 +31,7 @@ def main_train() -> None:
     parser.add_argument("--config", type=Path, required=True, help="Path to YAML config file.")
     parser.add_argument("--run-name", type=str, default=None, help="Custom run folder name.")
     parser.add_argument("--resume", type=Path, default=None, help="Checkpoint .zip to resume from.")
-    parser.add_argument(
-        "--device",
-        type=str,
-        default=None,
-        choices=["auto", "cuda", "rocm", "cpu"],
-        help="Override compute device.",
-    )
     parser.add_argument("--timesteps", type=int, default=None, help="Override total_timesteps.")
-    parser.add_argument(
-        "--sync-dir",
-        type=Path,
-        default=None,
-        help="External backup dir (e.g. /content/drive/MyDrive/RelesteRuns).",
-    )
     parser.add_argument(
         "--mirror-results",
         type=Path,
@@ -57,9 +43,7 @@ def main_train() -> None:
         config_path=args.config,
         run_name=args.run_name,
         resume_path=args.resume,
-        device_override=args.device,
         total_timesteps_override=args.timesteps,
-        sync_dir=args.sync_dir,
         mirror_results_dir=args.mirror_results,
     )
 
@@ -76,7 +60,6 @@ def main_eval() -> None:
         choices=["single_room", "full_run"],
         help="Evaluation mode.",
     )
-    parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--save-gif", type=Path, default=None, help="Save best episode as GIF.")
     args = parser.parse_args()
     res = evaluate(
@@ -84,7 +67,6 @@ def main_eval() -> None:
         level_idx=args.level,
         episodes=args.episodes,
         mode=args.mode,
-        device_override=args.device,
         save_best_gif=args.save_gif,
     )
     console.print_json(json.dumps(res, indent=2))

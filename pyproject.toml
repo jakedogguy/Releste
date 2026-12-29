@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "releste"
 version = "0.1.0"
-description = "Reinforcement Learning framework for Celeste Classic (PICO-8) with high-speed C backend, dual ROCm/Colab training, CSV telemetry, and automated progress analytics."
+description = "Reinforcement learning agent for Celeste Classic (PICO-8) with a native C engine and a live training viewer."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

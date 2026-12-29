@@ -55,7 +55,6 @@ class RunReader:
         self._offset = 0
         self._header: list[str] = []
         self.count = 0
-        self.session = 0
         self.last: dict[str, float] = {}
         self.record_altitude = 0.0
         self.frontier = 0
@@ -128,10 +127,11 @@ class RunReader:
         )
 
     def _add(self, row: dict[str, float]) -> None:
-        # The episode counter restarts when a run is resumed under the same name.
-        if self.last and row["episode"] <= self.last["episode"]:
-            self.session += 1
-            self.wall_before += self.last["wall_time_s"]
+        # Resuming goes back to the checkpoint's step; older runs also restarted their counters.
+        last = self.last
+        if last and (row["step"] < last["step"] or row["episode"] <= last["episode"]):
+            if row["wall_time_s"] < last["wall_time_s"]:
+                self.wall_before += last["wall_time_s"]
             self.pace.clear()
             self._note("resumed", row)
         self.count += 1

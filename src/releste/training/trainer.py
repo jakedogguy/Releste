@@ -1,9 +1,9 @@
-"""PPO training & evaluation orchestrator for Releste (ROCm, CUDA/Colab, and CPU)."""
+"""PPO training & evaluation orchestrator for Releste on the CPU."""
 
 from __future__ import annotations
 
+import csv
 import json
-import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,7 +19,7 @@ from releste.env.celeste_env import CelestePico8Env, EnvConfig
 from releste.env.curriculum import CurriculumManager
 from releste.env.rewards import RewardConfig
 from releste.tracking.recorder import RelesteMetricsTracker
-from releste.training.device import select_device
+from releste.training.device import DEVICE, describe_machine
 from releste.training.policy import RelesteFeaturesExtractor
 from releste.visualization.plots import generate_all_plots
 from releste.visualization.replay import render_replay_gif
@@ -56,7 +56,7 @@ def build_env_config(cfg: dict[str, Any]) -> EnvConfig:
 
 class RelesteCallback(BaseCallback):
     """Handles CSV logging, Top-K best attempt replays, curriculum advancement,
-    checkpointing, periodic plot updates, and optional external sync (e.g. Google Drive).
+    checkpointing, and periodic plot updates.
     """
 
     def __init__(
@@ -66,7 +66,6 @@ class RelesteCallback(BaseCallback):
         run_dir: Path,
         checkpoint_freq: int = 50_000,
         plot_freq: int = 50_000,
-        sync_dir: Path | None = None,
         verbose: int = 1,
     ) -> None:
         super().__init__(verbose=verbose)
@@ -77,23 +76,14 @@ class RelesteCallback(BaseCallback):
         self.ckpt_dir.mkdir(parents=True, exist_ok=True)
         self.checkpoint_freq = checkpoint_freq
         self.plot_freq = plot_freq
-        self.sync_dir = sync_dir
         self._last_ckpt_step = 0
         self._last_plot_step = 0
-        self._best_score: tuple[int, int, float, int, float] | None = None
+        # On a resumed run, only a better attempt may replace best_model.zip.
+        best = tracker.best_overall
+        self._best_score = best.sort_key() if best else None
 
-    def _sync_to_external(self) -> None:
-        if self.sync_dir is None:
-            return
-        target = self.sync_dir / self.run_dir.name
-        target.mkdir(parents=True, exist_ok=True)
-        for sub in ("csv", "plots", "checkpoints", "replays"):
-            src = self.run_dir / sub
-            if src.exists():
-                shutil.copytree(src, target / sub, dirs_exist_ok=True)
-        meta = self.run_dir / "run_meta.json"
-        if meta.exists():
-            shutil.copy2(meta, target / meta.name)
+    def _on_training_start(self) -> None:
+        self._last_ckpt_step = self._last_plot_step = self.num_timesteps
 
     def _on_step(self) -> bool:
         infos = self.locals.get("infos", [])
@@ -134,7 +124,6 @@ class RelesteCallback(BaseCallback):
             self.tracker.flush_summaries()
             self.model.save(self.ckpt_dir / "latest")
             self.model.save(self.ckpt_dir / f"step_{self.num_timesteps}")
-            self._sync_to_external()
 
         # Periodic plots
         if self.num_timesteps - self._last_plot_step >= self.plot_freq:
@@ -158,16 +147,48 @@ class RelesteCallback(BaseCallback):
                 gif_path = self.run_dir / "plots" / "best_attempt_replay.gif"
                 render_replay_gif(replay_path, gif_path, scale=3, fps=30)
 
-        self._sync_to_external()
+
+
+def restore_curriculum(
+    curriculum: CurriculumManager, checkpoint: Path, num_timesteps: int
+) -> bool:
+    """Bring the curriculum back to where it was when `checkpoint` was saved.
+
+    The run's own metrics hold every outcome, so checkpoints need no extra file.
+    """
+    metrics = checkpoint.resolve().parent.parent / "csv" / "training_metrics.csv"
+    if not metrics.exists():
+        return False
+    kept: list[tuple[int, int, bool, int]] = []
+    with metrics.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            try:
+                step = int(row["step"])
+                entry = (
+                    step,
+                    int(row["start_level"]),
+                    row["success"] == "1",
+                    int(row["curriculum_level"]),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            # Steps going back mean training restarted from there: forget the abandoned part.
+            while kept and kept[-1][0] > step:
+                kept.pop()
+            kept.append(entry)
+    kept = [entry for entry in kept if entry[0] <= num_timesteps]
+    for step, level, cleared, frontier in kept:
+        frontier = min(frontier, curriculum.max_level)
+        curriculum.current_frontier = max(curriculum.current_frontier, frontier)
+        curriculum.record(level, cleared, step)
+    return bool(kept)
 
 
 def train(
     config_path: Path,
     run_name: str | None = None,
     resume_path: Path | None = None,
-    device_override: str | None = None,
     total_timesteps_override: int | None = None,
-    sync_dir: Path | None = None,
     mirror_results_dir: Path | None = None,
 ) -> Path:
     """Run a full PPO training session configured via YAML."""
@@ -176,11 +197,8 @@ def train(
     ppo_cfg = cfg.get("ppo", {})
     cur_cfg = cfg.get("curriculum", {})
 
-    device_req = device_override or str(tcfg.get("device", "auto"))
-    torch_device, hw = select_device(device_req)
-
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    run_id = run_name or f"{cfg.get('experiment_name', 'releste')}_{hw.backend}_{timestamp}"
+    run_id = run_name or f"{cfg.get('experiment_name', 'releste')}_{timestamp}"
     runs_root = Path(tcfg.get("runs_dir", "runs"))
     run_dir = runs_root / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -190,7 +208,7 @@ def train(
         "run_id": run_id,
         "config_path": str(config_path),
         "resume_path": str(resume_path) if resume_path else None,
-        "hardware": hw.to_dict(),
+        "hardware": describe_machine(),
         "config": cfg,
     }
     (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -221,6 +239,8 @@ def train(
         top_k=int(tcfg.get("top_k_attempts", 25)),
         results_mirror_dir=mirror_results_dir,
     )
+    if resume_path is not None and resume_path.resolve().parent.parent == run_dir.resolve():
+        tracker.restore()
 
     policy_kwargs = {
         "features_extractor_class": RelesteFeaturesExtractor,
@@ -231,14 +251,19 @@ def train(
         },
     }
 
-    where = "la CPU" if hw.backend == "cpu" else f"{hw.gpu_name} ({hw.backend.upper()})"
     if resume_path is not None:
-        print(f"Retomando la subida desde {resume_path} en {where}.")
-        model = PPO.load(str(resume_path), env=vec_env, device=torch_device)
+        model = PPO.load(str(resume_path), env=vec_env, device=DEVICE)
+        print(f"Retomando la subida desde {resume_path}, en el paso {model.num_timesteps}.")
+        if curriculum is not None:
+            if restore_curriculum(curriculum, resume_path, model.num_timesteps):
+                vec_env.env_method("set_curriculum_level", curriculum.current_frontier)
+            else:
+                print("No encuentro el historial de ese checkpoint.")
+            print(f"Sigue en la sala de {LEVEL_NAMES[curriculum.current_frontier]}.")
     else:
         print(
             f"Empieza la subida '{run_id}': {total_timesteps} pasos con {n_envs} escaladores "
-            f"a la vez en {where}."
+            f"a la vez."
         )
         model = PPO(
             policy="MultiInputPolicy",
@@ -256,7 +281,7 @@ def train(
             policy_kwargs=policy_kwargs,
             verbose=int(tcfg.get("verbose", 1)),
             seed=seed,
-            device=torch_device,
+            device=DEVICE,
         )
 
     # Resuming keeps counting from the checkpoint; the viewer needs the final figure.
@@ -270,7 +295,6 @@ def train(
         run_dir=run_dir,
         checkpoint_freq=int(tcfg.get("checkpoint_freq", 50_000)),
         plot_freq=int(tcfg.get("plot_freq", 50_000)),
-        sync_dir=sync_dir,
         verbose=int(tcfg.get("verbose", 1)),
     )
 
@@ -300,14 +324,12 @@ def evaluate(
     level_idx: int = 0,
     episodes: int = 10,
     mode: str = "single_room",
-    device_override: str = "auto",
     save_best_gif: Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate a trained checkpoint deterministically and optionally render its best replay."""
-    torch_device, _ = select_device(device_override)
     env_cfg = EnvConfig(mode=mode, start_level=level_idx, record_inputs=True)
     env = CelestePico8Env(config=env_cfg, seed=12345)
-    model = PPO.load(str(model_path), device=torch_device)
+    model = PPO.load(str(model_path), device=DEVICE)
 
     results: list[dict[str, Any]] = []
     best_summary: dict[str, Any] | None = None

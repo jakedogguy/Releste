@@ -148,6 +148,84 @@ class RelesteMetricsTracker:
         replay_path.write_text(json.dumps(payload), encoding="utf-8")
         return replay_path.relative_to(self.run_dir).as_posix()
 
+    def restore(self) -> None:
+        """Pick up the counters, level stats and records of a run that is being resumed."""
+        with self.metrics_path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    record = self._record_from_row(row)
+                    wall_s = float(row["wall_time_s"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                self._episode_count = max(self._episode_count, record.episode)
+                self._start_time = time.perf_counter() - wall_s
+                self._add_to_level(
+                    record.start_level,
+                    record.altitude_m,
+                    record.reward,
+                    record.frames,
+                    record.success,
+                )
+                best = self._best_per_level.get(record.start_level)
+                if best is None or record.sort_key() > best.sort_key():
+                    self._best_per_level[record.start_level] = record
+
+        if self.best_attempts_path.exists():
+            with self.best_attempts_path.open(newline="", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    record = self._record_from_row(row)
+                    record.timestamp_utc = row["timestamp_utc"]
+                    record.episode_seed = int(row["episode_seed"])
+                    record.replay_file = row["replay_file"]
+                    self._best_attempts.append(record)
+            self._best_attempts.sort(key=lambda r: r.sort_key(), reverse=True)
+            self._best_attempts = self._best_attempts[: self.top_k]
+
+    def _record_from_row(self, row: dict[str, str]) -> AttemptRecord:
+        level = int(row["start_level"])
+        return AttemptRecord(
+            timestamp_utc="",
+            run_id=self.run_id,
+            step=int(row["step"]),
+            episode=int(row["episode"]),
+            start_level=level,
+            level_name=LEVEL_NAMES.get(level, f"L{level}"),
+            end_level=int(row["end_level"]),
+            altitude_m=float(row["altitude_m"]),
+            rooms_cleared=int(row["rooms_cleared"]),
+            frames=int(row["frames"]),
+            time_s=float(row["time_s"]),
+            reward=float(row["reward"]),
+            deaths=int(row["deaths"]),
+            berries=int(row["berries"]),
+            success=row["success"] in ("1", "True"),
+            episode_seed=0,
+            replay_file="",
+        )
+
+    def _add_to_level(
+        self, level: int, altitude_m: float, reward: float, frames: int, success: bool
+    ) -> None:
+        st = self._level_stats.setdefault(
+            level,
+            {
+                "attempts": 0,
+                "clears": 0,
+                "best_frames": None,
+                "best_altitude_m": 0.0,
+                "best_reward": float("-inf"),
+                "reward_sum": 0.0,
+            },
+        )
+        st["attempts"] += 1
+        st["reward_sum"] += reward
+        st["best_altitude_m"] = max(st["best_altitude_m"], altitude_m)
+        st["best_reward"] = max(st["best_reward"], reward)
+        if success:
+            st["clears"] += 1
+            if st["best_frames"] is None or frames < st["best_frames"]:
+                st["best_frames"] = frames
+
     def log_episode(self, global_step: int, summary: dict[str, Any]) -> bool:
         """Record a completed episode; returns True if it entered Top-K or set a level record."""
         self._episode_count += 1
@@ -191,25 +269,7 @@ class RelesteMetricsTracker:
             )
 
         # 2. Update per-level aggregates
-        st = self._level_stats.setdefault(
-            start_lvl,
-            {
-                "attempts": 0,
-                "clears": 0,
-                "best_frames": None,
-                "best_altitude_m": 0.0,
-                "best_reward": float("-inf"),
-                "reward_sum": 0.0,
-            },
-        )
-        st["attempts"] += 1
-        st["reward_sum"] += reward
-        st["best_altitude_m"] = max(st["best_altitude_m"], altitude_m)
-        st["best_reward"] = max(st["best_reward"], reward)
-        if success:
-            st["clears"] += 1
-            if st["best_frames"] is None or frames < st["best_frames"]:
-                st["best_frames"] = frames
+        self._add_to_level(start_lvl, altitude_m, reward, frames, success)
 
         # 3. Check if this episode qualifies as a new best attempt
         candidate = AttemptRecord(

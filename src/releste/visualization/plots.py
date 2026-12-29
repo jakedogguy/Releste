@@ -185,7 +185,7 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
 
 
 def plot_run_comparison(run_dirs: list[Path], out_path: Path) -> Path:
-    """Overlay reward & altitude curves from multiple runs (e.g., Colab vs Local ROCm)."""
+    """Overlay reward & altitude curves from multiple runs."""
     _apply_style()
     palette = [RED, BLUE, "#0b7a4f", "#a8641a", "#7a4fa3"]
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, dpi=140)
