@@ -37,10 +37,14 @@ releste-train = "releste.cli:main_train"
 releste-eval = "releste.cli:main_eval"
 releste-plot = "releste.cli:main_plot"
 releste-replay = "releste.cli:main_replay"
+releste-ui = "releste.cli:main_ui"
 releste-info = "releste.cli:main_info"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"releste.ui" = ["index.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
