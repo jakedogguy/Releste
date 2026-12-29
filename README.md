@@ -57,10 +57,12 @@ Releste/
 │   ├── env/                     # Entorno Gymnasium, acciones, recompensas, currículum
 │   ├── tracking/                # Logger CSV, leaderboard de mejores intentos y replays
 │   ├── training/                # PPO, extractor CNN+MLP, autodetección ROCm/CUDA/CPU
+│   ├── viewer/                  # Cuaderno de escalada: servidor local y página web
 │   ├── visualization/           # Gráficas matplotlib y renderizador GIF
 │   └── cli.py                   # Comandos releste-train/eval/plot/replay/info
 └── tests/
-    └── test_releste.py          # Suite pytest completa
+    ├── test_releste.py          # Motor, entorno, currículum, CSV y gráficas
+    └── test_viewer.py           # Cuaderno de escalada
 ```
 
 ---
@@ -81,7 +83,25 @@ releste-train --config configs/smoke_test.yaml --run-name smoke_check --mirror-r
 
 # 4. Entrenamiento real en local con ROCm
 releste-train --config configs/local_rocm.yaml --run-name rocm_run_01
+
+# 5. Verlo mientras entrena (en otra terminal)
+releste-watch
 ```
+
+---
+
+## Ver cómo progresa: el cuaderno de escalada
+
+![El cuaderno de escalada siguiendo un entrenamiento](docs/figures/cuaderno.png)
+
+`releste-watch` abre una página en tu navegador que se actualiza sola mientras el agente entrena:
+
+- **La montaña**: las 30 salas sobre la ruta. En rojo, hasta dónde ha llegado. Pulsa una sala para verla de cerca.
+- **La sala**: sus mejores intentos, reproducidos con el motor real del juego, y al lado la altura a la que llegaron los últimos 40. Si se amontonan en una línea, ahí es donde se atasca.
+- **Todos los intentos**: altura, salas superadas o recompensa a lo largo del entrenamiento.
+- **Lo que ha ido pasando**: primeras veces, salas abiertas y récords de tiempo.
+
+Sin argumentos busca en `runs/` y `results/`. También acepta un run o una carpeta de runs, por ejemplo la que Colab sincroniza en Drive: `releste-watch ruta/a/RelesteRuns`. Solo lee archivos, así que puedes abrirlo y cerrarlo sin afectar al entrenamiento. Las grabaciones necesitan el motor compilado; el resto funciona sin él.
 
 ---
 
@@ -103,6 +123,7 @@ releste-train --config configs/local_rocm.yaml --run-name rocm_run_01
 |---|---|
 | `releste-info` | Muestra el acelerador detectado (ROCm/HIP, CUDA o CPU), VRAM y versión de PyTorch. |
 | `releste-train --config <yaml>` | Lanza entrenamiento PPO con registro CSV, checkpoints, gráficas y GIF del mejor intento. |
+| `releste-watch [runs]` | Abre el cuaderno de escalada: sigue el entrenamiento en directo desde el navegador (`--port`, `--host`, `--no-open`). |
 | `releste-eval --model <zip> --level 0 --mode full_run --save-gif out.gif` | Evalúa un modelo guardado y genera GIF del mejor intento. |
 | `releste-plot runs/run_a runs/run_b` | Regenera gráficas de un run o compara varios runs (ej. ROCm vs Colab) en un solo gráfico. |
 | `releste-replay <archivo.replay.json> --out demo.gif` | Reconstruye un intento guardado frame a frame en GIF pixel-art PICO-8. |

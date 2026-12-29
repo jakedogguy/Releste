@@ -116,8 +116,9 @@ class RelesteCallback(BaseCallback):
                     self.training_env.env_method("set_curriculum_level", new_lvl)
                     if self.verbose:
                         print(
-                            f"\n[CURRICULUM] Step {self.num_timesteps:,}: "
-                            f"Unlocked level {new_lvl} ({LEVEL_NAMES.get(new_lvl, new_lvl)})!"
+                            f"Sala de {LEVEL_NAMES.get(new_lvl - 1, new_lvl)} dominada. "
+                            f"Se abre la de {LEVEL_NAMES.get(new_lvl, new_lvl)} "
+                            f"(intento {self.tracker.attempts}, paso {self.num_timesteps})."
                         )
 
             # Save best model checkpoint whenever overall best record improves
@@ -230,13 +231,14 @@ def train(
         },
     }
 
+    where = "la CPU" if hw.backend == "cpu" else f"{hw.gpu_name} ({hw.backend.upper()})"
     if resume_path is not None:
-        print(f"[Releste] Resuming PPO model from {resume_path} on {hw.backend.upper()} ({hw.gpu_name})")
+        print(f"Retomando la subida desde {resume_path} en {where}.")
         model = PPO.load(str(resume_path), env=vec_env, device=torch_device)
     else:
         print(
-            f"[Releste] Starting fresh PPO run '{run_id}' on {hw.backend.upper()} "
-            f"({hw.gpu_name}) | n_envs={n_envs} | target={total_timesteps:,} steps"
+            f"Empieza la subida '{run_id}': {total_timesteps} pasos con {n_envs} escaladores "
+            f"a la vez en {where}."
         )
         model = PPO(
             policy="MultiInputPolicy",
@@ -256,6 +258,11 @@ def train(
             seed=seed,
             device=torch_device,
         )
+
+    # Resuming keeps counting from the checkpoint; the viewer needs the final figure.
+    meta["target_timesteps"] = total_timesteps + (model.num_timesteps if resume_path else 0)
+    (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"Para verla en el navegador, en otra terminal: releste-watch {run_dir}\n")
 
     cb = RelesteCallback(
         tracker=tracker,
@@ -277,12 +284,13 @@ def train(
     finally:
         vec_env.close()
 
-    print(f"\n[Releste] Training complete! Outputs saved in: {run_dir}")
+    print(f"\nSubida terminada tras {tracker.attempts} intentos. Todo está en {run_dir}")
     if tracker.best_overall is not None:
         b = tracker.best_overall
+        result = "la superó" if b.success else f"llegó a {b.altitude_m:.0f} m"
         print(
-            f"[Releste] Best attempt: Level {b.level_name} | altitude={b.altitude_m:.1f}m | "
-            f"rooms_cleared={b.rooms_cleared} | time={b.time_s:.2f}s | reward={b.reward:.2f}"
+            f"Mejor intento: el {b.episode}, en la sala de {b.level_name}; {result} "
+            f"en {b.time_s:.1f} s (recompensa {b.reward:.1f})."
         )
     return run_dir
 

@@ -146,7 +146,7 @@ class RelesteMetricsTracker:
             "inputs": summary.get("inputs", []),
         }
         replay_path.write_text(json.dumps(payload), encoding="utf-8")
-        return str(replay_path.relative_to(self.run_dir))
+        return replay_path.relative_to(self.run_dir).as_posix()
 
     def log_episode(self, global_step: int, summary: dict[str, Any]) -> bool:
         """Record a completed episode; returns True if it entered Top-K or set a level record."""
@@ -295,6 +295,10 @@ class RelesteMetricsTracker:
             for src in (self.metrics_path, self.best_attempts_path, self.level_summary_path):
                 if src.exists():
                     (self.results_mirror_dir / src.name).write_bytes(src.read_bytes())
+
+    @property
+    def attempts(self) -> int:
+        return self._episode_count
 
     @property
     def best_overall(self) -> AttemptRecord | None:

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releste</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/shantell-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">Releste</span>
+  <label class="run-picker" id="run-picker" hidden>Entrenamiento <select id="runs"></select></label>
+  <p class="status" id="status" role="status"></p>
+</header>
+
+<main id="notebook" hidden>
+  <section class="summary">
+    <h1 id="headline"></h1>
+    <p id="lede"></p>
+  </section>
+
+  <section class="climb" id="climb">
+    <div class="mountain">
+      <svg id="mountain" viewBox="0 0 640 760" role="group"
+           aria-label="Croquis de la montaña con las 30 salas. Usa las flechas para cambiar de sala."></svg>
+    </div>
+    <svg id="lens" class="lens" aria-hidden="true"></svg>
+    <article class="room" id="room">
+      <header class="room-head">
+        <h2 id="room-title"></h2>
+        <button type="button" class="link" id="follow" hidden></button>
+      </header>
+      <p id="room-text"></p>
+      <div class="screen-row">
+        <div class="screen" id="screen">
+          <canvas id="game" width="128" height="128" role="img"></canvas>
+          <svg id="trails" viewBox="0 0 128 128" aria-hidden="true"></svg>
+          <p id="screen-note" hidden></p>
+        </div>
+        <figure class="heights" id="heights">
+          <svg id="heights-plot" role="img"></svg>
+          <figcaption id="heights-caption"></figcaption>
+        </figure>
+      </div>
+      <div class="controls" id="controls">
+        <button type="button" id="play"></button>
+        <input type="range" id="scrub" min="0" value="0" step="1" aria-label="Momento del intento">
+        <output id="clock"></output>
+      </div>
+      <fieldset class="records" id="records">
+        <legend>Sus mejores intentos aquí, del último récord al más antiguo</legend>
+        <div id="record-list"></div>
+      </fieldset>
+    </article>
+  </section>
+
+  <section class="progress">
+    <header class="progress-head">
+      <h2>Todos los intentos</h2>
+      <fieldset class="tabs">
+        <legend class="sr">Qué mirar</legend>
+        <label><input type="radio" name="metric" value="height" checked><span>Altura</span></label>
+        <label><input type="radio" name="metric" value="clears"><span>Salas superadas</span></label>
+        <label><input type="radio" name="metric" value="reward"><span>Recompensa</span></label>
+      </fieldset>
+    </header>
+    <p id="chart-text"></p>
+    <div class="chart" id="chart" tabindex="0" role="img"></div>
+    <p class="tip" id="tip" hidden></p>
+  </section>
+
+  <div class="back">
+    <section>
+      <h2>Lo que ha ido pasando</h2>
+      <ol class="notes" id="notes"></ol>
+    </section>
+    <section>
+      <h2>Sala por sala</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Sala</th><th scope="col">Intentos</th><th scope="col">Superados</th><th scope="col">Mejor tiempo</th></tr></thead>
+          <tbody id="table"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<main class="empty" id="empty" hidden>
+  <h1>Aún no hay ninguna subida</h1>
+  <p>Lanza un entrenamiento en otra terminal y esta página lo recogerá sola:</p>
+  <pre><code>releste-train --config configs/smoke_test.yaml</code></pre>
+  <p>Si tus runs están en otra carpeta, indícala al abrir: <code>releste-watch ruta/a/tus/runs</code></p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

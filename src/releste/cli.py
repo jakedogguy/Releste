@@ -19,9 +19,9 @@ console = Console()
 
 def main_info() -> None:
     hw = detect_hardware()
-    table = Table(title="Releste — Hardware & Backend Diagnostics")
-    table.add_column("Property", style="cyan", no_wrap=True)
-    table.add_column("Value", style="green")
+    table = Table(title="Con qué va a entrenar", box=None, title_justify="left")
+    table.add_column("Dato", no_wrap=True)
+    table.add_column("Valor", style="bold")
     for k, v in hw.to_dict().items():
         table.add_row(k, str(v))
     console.print(table)
@@ -99,11 +99,11 @@ def main_plot() -> None:
     if len(args.runs) == 1:
         paths = generate_all_plots(args.runs[0], out_dir=args.out)
         for p in paths:
-            console.print(f"[green]Generated[/green] {p}")
+            console.print(f"Gráfica guardada en {p}")
     else:
         out_png = args.out or Path("results/compare_runs.png")
         p = plot_run_comparison(args.runs, out_png)
-        console.print(f"[green]Generated comparison chart[/green] {p}")
+        console.print(f"Comparativa guardada en {p}")
 
 
 def main_replay() -> None:
@@ -114,4 +114,4 @@ def main_replay() -> None:
     parser.add_argument("--fps", type=int, default=30, help="Playback FPS (native PICO-8 is 30).")
     args = parser.parse_args()
     out = render_replay_gif(args.replay_json, args.out, scale=args.scale, fps=args.fps)
-    console.print(f"[green]Saved replay GIF:[/green] {out}")
+    console.print(f"Grabación guardada en {out}")

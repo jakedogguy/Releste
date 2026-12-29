@@ -38,9 +38,13 @@ releste-eval = "releste.cli:main_eval"
 releste-plot = "releste.cli:main_plot"
 releste-replay = "releste.cli:main_replay"
 releste-info = "releste.cli:main_info"
+releste-watch = "releste.viewer.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"releste.viewer" = ["static/*", "static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
