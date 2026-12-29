@@ -241,12 +241,6 @@ static int releste_pico8_callback(CELESTE_P8_CALLBACK_TYPE calltype, ...) {
 
 /* ---------- Exported C ABI for Python ctypes ---------- */
 
-#ifdef _WIN32
-#define RELESTE_API __declspec(dllexport)
-#else
-#define RELESTE_API
-#endif
-
 typedef struct {
     float player_x;
     float player_y;
@@ -280,13 +274,13 @@ typedef struct {
     int32_t num_active_objs;
 } RelesteState;
 
-RELESTE_API void releste_load_gfx(const uint8_t *indices_128x64) {
+void releste_load_gfx(const uint8_t *indices_128x64) {
     if (!indices_128x64) return;
     memcpy(g_gfx, indices_128x64, sizeof(g_gfx));
     g_gfx_loaded = true;
 }
 
-RELESTE_API void releste_init(uint32_t seed) {
+void releste_init(uint32_t seed) {
     for (int i = 0; i < 16; i++) g_pal[i] = (uint8_t)i;
     g_buttons = 0;
     g_cam_x = 0;
@@ -319,7 +313,7 @@ static bool has_player_spawn_obj(void) {
  * through the initial PLAYER_SPAWN jump-in animation so the agent starts
  * immediately in full control.
  */
-RELESTE_API int releste_load_room(int level_idx, uint32_t seed) {
+int releste_load_room(int level_idx, uint32_t seed) {
     if (level_idx < 0) level_idx = 0;
     if (level_idx > 30) level_idx = 30;
 
@@ -359,7 +353,7 @@ RELESTE_API int releste_load_room(int level_idx, uint32_t seed) {
  *   bit 0: LEFT, bit 1: RIGHT, bit 2: UP, bit 3: DOWN, bit 4: JUMP, bit 5: DASH
  * Returns early if the player dies or changes room so events are never missed.
  */
-RELESTE_API int releste_step(uint8_t buttons_mask, int frame_skip) {
+int releste_step(uint8_t buttons_mask, int frame_skip) {
     if (frame_skip < 1) frame_skip = 1;
     g_buttons = buttons_mask & 0x3F;
 
@@ -380,7 +374,7 @@ RELESTE_API int releste_step(uint8_t buttons_mask, int frame_skip) {
 /*
  * Wait out any room-transition spawn animation (when agent advances to next room).
  */
-RELESTE_API int releste_wait_for_spawn(int max_frames) {
+int releste_wait_for_spawn(int max_frames) {
     g_buttons = 0;
     int waited = 0;
     while (waited < max_frames && find_player_obj() == NULL) {
@@ -390,7 +384,7 @@ RELESTE_API int releste_wait_for_spawn(int max_frames) {
     return (find_player_obj() != NULL) ? 1 : 0;
 }
 
-RELESTE_API void releste_get_state(RelesteState *out) {
+void releste_get_state(RelesteState *out) {
     memset(out, 0, sizeof(*out));
     out->room_x = room.x;
     out->room_y = room.y;
@@ -452,7 +446,7 @@ RELESTE_API void releste_get_state(RelesteState *out) {
  *   ch 4: objectives & collectibles (strawberries, fly_fruit, key, chest, big_chest, flag)
  *   ch 5: player position (soft 1.0 at player tile)
  */
-RELESTE_API void releste_get_semantic_grid(float *out_6x16x16) {
+void releste_get_semantic_grid(float *out_6x16x16) {
     memset(out_6x16x16, 0, sizeof(float) * 6 * 16 * 16);
 
     float *ch_solid = out_6x16x16 + 0 * 256;
@@ -531,7 +525,7 @@ RELESTE_API void releste_get_semantic_grid(float *out_6x16x16) {
 /*
  * Render current frame to 128x128x3 uint8 RGB buffer (no SDL/X11 required).
  */
-RELESTE_API void releste_render_rgb(uint8_t *out_rgb_128x128x3) {
+void releste_render_rgb(uint8_t *out_rgb_128x128x3) {
     memset(g_fb_idx, 0, sizeof(g_fb_idx));
     g_cam_x = 0;
     g_cam_y = 0;
@@ -550,14 +544,14 @@ RELESTE_API void releste_render_rgb(uint8_t *out_rgb_128x128x3) {
     }
 }
 
-RELESTE_API size_t releste_state_size(void) {
+size_t releste_state_size(void) {
     return Celeste_P8_get_state_size();
 }
 
-RELESTE_API void releste_save_state(void *buf) {
+void releste_save_state(void *buf) {
     Celeste_P8_save_state(buf);
 }
 
-RELESTE_API void releste_load_state(const void *buf) {
+void releste_load_state(const void *buf) {
     Celeste_P8_load_state(buf);
 }

@@ -1,0 +1,175 @@
+@font-face { font-family: "Shantell Sans"; src: url(fonts/shantell-sans-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Shantell Sans"; src: url(fonts/shantell-sans-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Inks taken from the PICO-8 palette, darkened or lightened until they read on paper. */
+:root {
+  color-scheme: light;
+  --paper: #edf1f6;
+  --ink: #1d2b53;
+  --soft: #56597c;
+  --faint: #a9b4cb;
+  --rock: #cbd7e8;
+  --far: #dde5f0;
+  --snow: #ffffff;
+  --red: #c8234f;
+  --blue: #1f6fb5;
+  --pine: #0b7a4f;
+  --dots: .38;
+  --hand: "Shantell Sans", "Segoe Print", "Comic Sans MS", cursive;
+  --body: "Alegreya Sans", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #17203d;
+    --ink: #e8edf8;
+    --soft: #b3bcd6;
+    --faint: #56648f;
+    --rock: #26345f;
+    --far: #1e2a4e;
+    --snow: #8fa3cc;
+    --red: #ff6b8f;
+    --blue: #5aa9ea;
+    --pine: #4fc48d;
+    --dots: .7;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.125rem/1.45 var(--body);
+  font-variant-numeric: lining-nums;
+}
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+main, .top { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+h1, h2 { font-family: var(--hand); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem); line-height: 1.12; }
+h2 { font-size: 1.5rem; line-height: 1.2; }
+p { margin: 0; text-wrap: pretty; }
+button, select { font: inherit; color: inherit; }
+button, select, input, label, [role="button"] { touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; padding-top: 22px; }
+.brand { font: 600 1.25rem var(--hand); color: var(--red); }
+.run-picker { color: var(--soft); }
+.run-picker select { background: var(--paper); color: var(--ink); border: 0; border-bottom: 2px solid var(--faint); padding: 2px 4px; max-width: 60vw; cursor: pointer; }
+.status { margin-left: auto; color: var(--soft); font-variant-numeric: lining-nums tabular-nums; }
+
+.summary { padding-block: 34px 8px; display: grid; gap: 12px; }
+.summary p { max-width: 62ch; font-size: 1.25rem; color: var(--soft); }
+
+/* The room is a magnified detail of the mountain: the lens lines tie them together. */
+.climb { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.mountain svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.lens path { stroke: var(--soft); opacity: .6; stroke-width: 1.3; fill: none; stroke-dasharray: 7 5; }
+
+.mountain text { font-family: var(--hand); fill: var(--soft); font-size: 17px; }
+.mountain .here { fill: var(--red); font-weight: 600; font-size: 21px; }
+.line { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.mark { cursor: pointer; outline: none; }
+.mark .hit { fill: transparent; }
+.mark .dot { fill: var(--paper); stroke: var(--soft); stroke-width: 1.8; transition: transform .15s ease-out; transform-box: fill-box; transform-origin: center; }
+.mark.tried .dot { stroke: var(--red); stroke-width: 2.2; }
+.mark.passed .dot { fill: var(--red); stroke: var(--red); }
+.mark:hover .dot { transform: scale(1.4); }
+.mark .ring { fill: none; stroke: none; stroke-width: 2.2; }
+.mark.selected .ring { stroke: var(--ink); }
+.mark:focus-visible .ring { stroke: var(--blue); stroke-width: 4; }
+
+.room { display: grid; gap: 14px; min-width: 0; }
+.room-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.room-head h2 { font-size: 2rem; }
+.link { background: none; border: 0; padding: 6px 0; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:hover { text-decoration-thickness: 2px; }
+.screen-row { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 14px; }
+.screen { position: relative; aspect-ratio: 1; background: #000; }
+.screen canvas, .screen svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.screen canvas { image-rendering: pixelated; }
+.screen p { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #fff1e8; }
+#trails path { fill: none; stroke: #fff1e8; stroke-width: .7; opacity: .34; stroke-linejoin: round; stroke-linecap: round; }
+#trails path.current { stroke: #ff77a8; stroke-width: 1.3; opacity: 1; }
+.heights { margin: 0; position: relative; }
+.heights svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.heights figcaption { position: absolute; top: 100%; right: 0; width: 120px; padding-top: 8px; font: 400 .9rem/1.25 var(--hand); color: var(--soft); text-align: right; }
+
+.controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-right: 122px; }
+#play { background: none; border: 2px solid var(--ink); border-radius: 19px 15px 21px 14px / 15px 21px 14px 19px; padding: 5px 15px 6px; min-width: 88px; font: 600 1rem var(--hand); cursor: pointer; transition: transform .12s ease-out; }
+#play:hover { background: var(--rock); }
+#play:active { transform: scale(.97); }
+#scrub { width: 100%; accent-color: var(--red); cursor: pointer; }
+#clock { min-width: 3.6em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.records { margin-top: 10px; }
+.records legend { color: var(--soft); padding: 0 0 6px; }
+.records label { display: grid; grid-template-columns: 5.2em 5em 1fr; gap: 12px; padding: 5px 8px; margin-inline: -8px; cursor: pointer; border-radius: 6px 9px 5px 10px; }
+.records label:hover { background: var(--far); }
+.records label:has(:checked) { background: var(--rock); }
+.records label:has(:focus-visible), .tabs label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+.records input, .tabs input { position: absolute; opacity: 0; pointer-events: none; }
+.records label { position: relative; font-variant-numeric: lining-nums tabular-nums; }
+.records b { font-weight: 700; }
+.records span:last-child { color: var(--soft); }
+.records label:has(:checked) span:last-child { color: var(--ink); }
+
+.progress { padding-top: 72px; position: relative; }
+.progress-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 32px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.tabs label { position: relative; cursor: pointer; padding: 6px 0; color: var(--soft); }
+.tabs span { display: inline-block; border-bottom: 3px solid transparent; }
+.tabs label:hover { color: var(--ink); }
+.tabs :checked + span { color: var(--ink); border-color: var(--red); }
+#chart-text { color: var(--soft); max-width: 68ch; min-height: 1.45em; }
+.chart { height: 330px; margin-top: 10px; position: relative; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart text { font: 400 15px var(--hand); fill: var(--soft); }
+.chart .axis { stroke: var(--faint); stroke-width: 1.2; }
+.chart .dots { fill: var(--blue); opacity: var(--dots); }
+.chart .mean { stroke: var(--red); stroke-width: 2.6; }
+.chart .record { stroke: var(--ink); stroke-width: 1.7; stroke-dasharray: 6 5; }
+.chart .strong { fill: var(--ink); }
+.chart .cursor { fill: var(--paper); stroke: var(--ink); stroke-width: 2.4; }
+.tip { position: absolute; z-index: 2; left: 0; top: 0; pointer-events: none; background: var(--ink); color: var(--paper); padding: 7px 12px 8px; border-radius: 9px 7px 10px 6px; line-height: 1.3; width: max-content; max-width: 250px; }
+.tip b { display: block; }
+
+.back { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; padding-block: 72px 80px; align-items: start; }
+.notes { list-style: none; margin: 14px 0 0; padding: 0; max-height: 440px; overflow-y: auto; }
+.notes li { display: grid; grid-template-columns: 6.2em 1fr; gap: 14px; padding-block: 6px; }
+.notes time { color: var(--soft); font-variant-numeric: lining-nums tabular-nums; }
+.notes .big { font-weight: 700; }
+.table-wrap { margin-top: 14px; max-height: 440px; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
+th, td { text-align: right; padding: 6px 0 6px 14px; font-weight: 400; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { color: var(--soft); position: sticky; top: 0; background: var(--paper); vertical-align: bottom; }
+
+.empty { padding-block: 12vh; display: grid; gap: 18px; }
+pre { margin: 0; padding: 14px 18px; background: var(--rock); overflow-x: auto; border-radius: 8px 11px 7px 12px; }
+code { font: 1rem/1.5 ui-monospace, Consolas, monospace; }
+
+@media (max-width: 860px) {
+  .climb, .back { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .lens { display: none; }
+  .mountain { max-width: 520px; margin-inline: auto; width: 100%; }
+  .status { margin-left: 0; width: 100%; }
+  .progress, .back { padding-top: 52px; }
+}
+@media (max-width: 480px) {
+  .screen-row { grid-template-columns: minmax(0, 1fr) 62px; gap: 10px; }
+  .controls { margin-right: 0; }
+  .heights { display: contents; }
+  .heights svg { position: static; }
+  .heights figcaption { position: static; grid-column: 1 / -1; width: auto; padding: 0; margin-top: -6px; }
+  .mountain text { font-size: 24px; }
+  .mountain .here { font-size: 29px; }
+  .chart { height: 270px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

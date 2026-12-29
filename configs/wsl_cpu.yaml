@@ -1,6 +1,5 @@
-# Preset económico para Google Colab (GPU T4: ~1.5 - 2.0 créditos/hora)
-# Ideal para iterar recompensas y entrenar los primeros 10-15 niveles consumiendo pocos créditos.
-experiment_name: releste_colab_t4
+# Entrenamiento completo en WSL2 con CPU (12 entornos en paralelo)
+experiment_name: releste
 
 env:
   mode: curriculum
@@ -31,11 +30,10 @@ rewards:
   stall_threshold_steps: 45
 
 training:
-  device: cuda
-  n_envs: 8
+  n_envs: 12
   use_subproc: true
   seed: 42
-  total_timesteps: 3000000
+  total_timesteps: 2000000
   checkpoint_freq: 100000
   plot_freq: 100000
   top_k_attempts: 25

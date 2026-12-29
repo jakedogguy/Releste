@@ -1,63 +1,60 @@
 # Releste
 
-RL (PPO) para **Celeste Classic (PICO-8)** con motor nativo en C (>700k fps/core), telemetría `.csv`, gráficas automáticas e interfaz web en vivo.
+Train a reinforcement learning agent to climb Celeste Classic (PICO-8), from 100 m to the summit.
 
-## 1. Preparar entorno
+![The viewer following a training run](.github/viewer.png)
 
-### Windows (PowerShell — AMD RX 6600 DirectML / NVIDIA CUDA / CPU)
-> Requiere un compilador C (`winget install BrechtSanders.WinLibs.POSIX.UCRT` o Visual Studio Build Tools).
-```powershell
-git clone https://github.com/jakedogguy/Releste.git
-cd Releste
-.\scripts\setup_windows.ps1 -Backend directml   # AMD RX 6600 / DirectX 12
-# o -Backend cuda | -Backend cpu
-```
+The game runs on a native C engine ([ccleste](https://github.com/lemon32767/ccleste)). The agent learns with PPO and unlocks each new room once it clears the current one reliably.
 
-### Linux Ubuntu 24.04 (AMD ROCm nativo / CUDA / CPU)
-```bash
-git clone https://github.com/jakedogguy/Releste.git
-cd Releste
-./scripts/setup_local.sh --backend rocm   # o --backend cuda | --backend cpu
-```
+## Install
 
-### Google Colab (200 créditos)
-Abre [`notebooks/releste_colab.ipynb`](notebooks/releste_colab.ipynb) en Colab (GPU **L4** recomendada), monta Drive y ejecuta las celdas.
-
-## 2. Entrenar
-
-```powershell
-# Windows PowerShell
-.\scripts\train.ps1 smoke
-.\scripts\train.ps1 directml rx6600_run_01
-.\scripts\train.ps1 directml rx6600_cont --resume runs\<run>\checkpoints\latest.zip
-```
+Runs on WSL2 (Ubuntu 24.04), on the CPU. You need `gcc`, `git` and `curl`.
 
 ```bash
-# Linux (ROCm / CUDA / CPU)
-./scripts/train.sh smoke
-./scripts/train.sh rocm rocm_run_01
-HSA_OVERRIDE_GFX_VERSION=10.3.0 ./scripts/train.sh rocm rocm_rx6600   # RX 6600 en Linux ROCm
-./scripts/train.sh rocm rocm_cont --resume runs/<run>/checkpoints/latest.zip
+./scripts/setup.sh
+source .venv/bin/activate
 ```
 
-## 3. Ver al agente jugar en vivo (Interfaz UI)
+This installs the dependencies, downloads the game files and compiles the engine.
 
-```powershell
-.\scripts\ui.ps1   # Windows  -> http://localhost:8765
-```
-```bash
-./scripts/ui.sh    # Linux    -> http://localhost:8765
-```
-
-## 4. Diagnóstico, gráficas y replays
+## Train
 
 ```bash
-releste-info                                                  # Verificar GPU/DirectML/ROCm/CUDA
-releste-plot runs/<run_a> runs/<run_b>                        # Gráficas o comparativa
-releste-eval --model runs/<run>/checkpoints/best_model.zip --mode full_run --save-gif best.gif
-releste-replay runs/<run>/replays/<archivo>.replay.json --out intento.gif
+releste-train --config configs/smoke_test.yaml --run-name test   # quick check
+releste-train --config configs/wsl_cpu.yaml --run-name climb     # full training
 ```
 
-## Documentación
+Checkpoints, CSVs, charts and replays are saved in `runs/<run-name>/`.
 
-- [Arquitectura](docs/ARQUITECTURA.md) · [Guía ROCm Ubuntu 24.04 / WSL2](docs/GUIA_ROCM_UBUNTU24.md) · [Guía 200 créditos Colab](docs/GUIA_COLAB_CREDITOS.md)
+To continue a run where it left off, with the same rooms unlocked:
+
+```bash
+releste-train --config configs/wsl_cpu.yaml --run-name climb --resume runs/climb/checkpoints/latest.zip
+```
+
+`--timesteps` sets how many steps to train; when resuming, they are added to the ones already done.
+
+## Watch
+
+In another terminal, while it trains:
+
+```bash
+releste-watch
+```
+
+Open http://localhost:8420 to see the climb live: the current room, the best attempts replayed, and where the agent gets stuck. The interface is in Spanish.
+
+## Other commands
+
+| Command | What it does |
+|---|---|
+| `releste-eval --model <zip> --level 0` | Test a checkpoint |
+| `releste-plot runs/a runs/b` | Chart one run, or compare several |
+| `releste-replay <file.replay.json> --out demo.gif` | Export an attempt as a GIF |
+| `releste-info` | Show the CPU and library versions |
+
+## Credits
+
+Celeste Classic was created by Maddy Thorson and Noel Berry. Its files are not included in this repository; the setup script downloads them.
+
+Releste is MIT licensed. The bundled fonts, Shantell Sans and Alegreya Sans, use the SIL Open Font License.
