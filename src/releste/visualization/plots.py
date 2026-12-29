@@ -10,22 +10,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager
 
-# Same paper and inks as the viewer page (viewer/static/style.css).
-PAPER, INK, SOFT, FAINT, ROCK = "#edf1f6", "#1d2b53", "#56597c", "#a9b4cb", "#cbd7e8"
-RED, BLUE = "#c8234f", "#1f6fb5"
-FONTS = Path(__file__).resolve().parent.parent / "viewer" / "static" / "fonts"
+# Same colours as the viewer page (viewer/static/style.css): the accent means "cleared".
+PAPER, INK, SOFT, FAINT, FILL = "#ffffff", "#1d1d1f", "#6e6e73", "#e5e5ea", "#d1d1d6"
+ACCENT, MUTE = "#e0245e", "#aeaeb2"
 
 
 def _apply_style() -> None:
-    for font in FONTS.glob("*.ttf"):
-        font_manager.fontManager.addfont(font)
     plt.rcParams.update(
         {
-            "font.family": "Shantell Sans Light",
+            "font.family": "sans-serif",
             "font.size": 10.5,
-            "path.sketch": (0.8, 90, 2),
             "figure.facecolor": PAPER,
             "axes.facecolor": PAPER,
             "axes.edgecolor": FAINT,
@@ -40,9 +35,9 @@ def _apply_style() -> None:
             "ytick.left": False,
             "grid.color": FAINT,
             "grid.linewidth": 0.7,
-            "grid.alpha": 0.7,
+            "grid.alpha": 1.0,
             "axes.titlesize": 14,
-            "axes.titleweight": "semibold",
+            "axes.titleweight": "bold",
             "axes.titlelocation": "left",
             "axes.titlepad": 14,
             "legend.frameon": False,
@@ -69,9 +64,9 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
 
             # 1. Learning curve (Reward + rolling band + curriculum promotions)
             fig, ax = plt.subplots(figsize=(10, 5), dpi=140)
-            ax.scatter(df["step"], df["reward"], s=10, alpha=0.35, color=BLUE, linewidths=0, label="Un intento")
+            ax.scatter(df["step"], df["reward"], s=10, alpha=0.5, color=MUTE, linewidths=0, label="Attempt")
             roll_mean = df["reward"].rolling(window, min_periods=1).mean()
-            ax.plot(df["step"], roll_mean, color=RED, lw=2.4, label=f"Media de {window} intentos")
+            ax.plot(df["step"], roll_mean, color=INK, lw=2.4, label=f"Average of {window}")
             # Mark curriculum promotions
             cur_diff = df["curriculum_level"].diff().fillna(0)
             for _, row in df[cur_diff > 0].iterrows():
@@ -84,9 +79,8 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
                     fontsize=8,
                     va="top",
                 )
-            ax.set_title("Cuánta recompensa consigue en cada intento")
-            ax.set_xlabel("Pasos de entrenamiento")
-            ax.set_ylabel("Recompensa")
+            ax.set_title("Reward")
+            ax.set_xlabel("Training steps")
             ax.grid(True, axis="y")
             ax.legend()
             p1 = plots_dir / "01_learning_curve.png"
@@ -99,19 +93,17 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
             fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, dpi=140)
             alt_roll = df["altitude_m"].rolling(window, min_periods=1).mean()
             alt_max = df["altitude_m"].cummax()
-            ax1.plot(df["step"], alt_roll, color=RED, lw=2.4, label=f"Media de {window} intentos")
-            ax1.plot(df["step"], alt_max, color=INK, lw=1.6, linestyle="--", label="Récord")
-            ax1.set_title("Hasta dónde sube")
-            ax1.set_ylabel("Altura (m)")
+            ax1.plot(df["step"], alt_roll, color=INK, lw=2.4, label=f"Average of {window}")
+            ax1.plot(df["step"], alt_max, color=SOFT, lw=1.6, linestyle="--", label="Record")
+            ax1.set_title("Height (m)")
             ax1.grid(True, axis="y")
             ax1.legend()
 
             clear_roll = df["success"].rolling(window, min_periods=1).mean() * 100.0
-            ax2.plot(df["step"], clear_roll, color=RED, lw=2.4)
-            ax2.fill_between(df["step"], 0, clear_roll, color=ROCK, alpha=0.7)
-            ax2.set_xlabel("Pasos de entrenamiento")
-            ax2.set_ylabel("Intentos (%)")
-            ax2.set_title(f"Cuántos de los últimos {window} superan la sala")
+            ax2.plot(df["step"], clear_roll, color=ACCENT, lw=2.4)
+            ax2.fill_between(df["step"], 0, clear_roll, color=FILL, alpha=0.7)
+            ax2.set_xlabel("Training steps")
+            ax2.set_title("Clear rate (%)")
             ax2.set_ylim(0, 105)
             ax2.grid(True, axis="y")
             p2 = plots_dir / "02_altitude_and_clears.png"
@@ -127,16 +119,14 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8), dpi=140)
             labels = ldf["level_name"].astype(str)
             rates = ldf["clear_rate"] * 100.0
-            bars = ax1.barh(labels, rates, height=0.6, color=RED)
-            ax1.bar_label(bars, fmt=lambda v: "0 %" if v == 0 else "< 1 %" if v < 1 else f"{v:.0f} %", padding=5)
+            bars = ax1.barh(labels, rates, height=0.6, color=ACCENT)
+            ax1.bar_label(bars, fmt=lambda v: "0%" if v == 0 else "<1%" if v < 1 else f"{v:.0f}%", padding=5)
             ax1.set_xlim(0, 112)
-            ax1.set_xlabel("Intentos que la superan (%)")
-            ax1.set_title("Cuántas veces supera cada sala")
+            ax1.set_title("Clear rate (%)")
             ax1.grid(True, axis="x")
 
-            ax2.barh(labels, ldf["best_reward"], height=0.6, color=ROCK)
-            ax2.set_xlabel("Mejor recompensa")
-            ax2.set_title("Su mejor recompensa en cada una")
+            ax2.barh(labels, ldf["best_reward"], height=0.6, color=FILL)
+            ax2.set_title("Best reward")
             ax2.grid(True, axis="x")
 
             p3 = plots_dir / "03_level_mastery.png"
@@ -155,15 +145,14 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
                 x,
                 bdf["altitude_m"],
                 width=0.62,
-                color=[RED if s else ROCK for s in bdf["success"]],
+                color=[ACCENT if s else FILL for s in bdf["success"]],
             )
             ax.set_xticks(x)
             ax.set_xticklabels(
                 [f"#{int(r.rank)}\n{r.level_name}\n({r.time_s:.1f}s)" for r in bdf.itertuples()],
                 fontsize=8,
             )
-            ax.set_ylabel("Altura (m)")
-            ax.set_title("Los diez mejores intentos (en rojo, los que superan la sala)")
+            ax.set_title("Best attempts (m)")
             ax.grid(True, axis="y")
             for bar, row in zip(bars, bdf.itertuples()):
                 ax.text(
@@ -187,7 +176,7 @@ def generate_all_plots(run_dir: Path, out_dir: Path | None = None) -> list[Path]
 def plot_run_comparison(run_dirs: list[Path], out_path: Path) -> Path:
     """Overlay reward & altitude curves from multiple runs."""
     _apply_style()
-    palette = [RED, BLUE, "#0b7a4f", "#a8641a", "#7a4fa3"]
+    palette = [ACCENT, "#0071e3", "#0b7a4f", "#a8641a", "#7a4fa3"]
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, dpi=140)
 
     for idx, rdir in enumerate(run_dirs):
@@ -202,13 +191,12 @@ def plot_run_comparison(run_dirs: list[Path], out_path: Path) -> Path:
         ax1.plot(df["step"], df["reward"].rolling(w, min_periods=1).mean(), color=c, lw=2, label=rdir.name)
         ax2.plot(df["step"], df["altitude_m"].cummax(), color=c, lw=2, label=rdir.name)
 
-    ax1.set_title("Recompensa media de cada entrenamiento")
-    ax1.set_ylabel("Recompensa")
+    ax1.set_title("Average reward")
     ax1.grid(True, axis="y")
     ax1.legend()
 
-    ax2.set_xlabel("Pasos de entrenamiento")
-    ax2.set_ylabel("Récord de altura (m)")
+    ax2.set_xlabel("Training steps")
+    ax2.set_title("Record height (m)")
     ax2.grid(True, axis="y")
     ax2.legend()
 

@@ -131,13 +131,12 @@ class Handler(BaseHTTPRequestHandler):
         file = (STATIC / (path.lstrip("/") or "index.html")).resolve()
         if not file.is_relative_to(STATIC) or not file.is_file():
             return self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
-        kind = {".js": "text/javascript", ".woff2": "font/woff2"}.get(
+        kind = {".js": "text/javascript"}.get(
             file.suffix, mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         )
         if kind.startswith("text/"):
             kind += "; charset=utf-8"
-        cache = "max-age=86400" if file.suffix == ".woff2" else "no-cache"
-        return self._send(file.read_bytes(), kind, cache=cache)
+        return self._send(file.read_bytes(), kind, cache="no-cache")
 
 
 def make_server(roots: list[Path], host: str = "127.0.0.1", port: int = 8420) -> ThreadingHTTPServer:
@@ -148,29 +147,29 @@ def make_server(roots: list[Path], host: str = "127.0.0.1", port: int = 8420) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sigue un entrenamiento desde el navegador.")
+    parser = argparse.ArgumentParser(description="Follow a training run in the browser.")
     parser.add_argument(
         "runs",
         type=Path,
         nargs="*",
         default=[Path("runs"), Path("results")],
-        help="Un run concreto o carpetas que contengan runs (por defecto: runs/ y results/).",
+        help="A run, or folders containing runs (default: runs/ and results/).",
     )
     parser.add_argument("--port", type=int, default=8420)
     parser.add_argument(
-        "--host", default="127.0.0.1", help="Usa 0.0.0.0 para verlo desde otro equipo de tu red."
+        "--host", default="127.0.0.1", help="Use 0.0.0.0 to open it from another device."
     )
-    parser.add_argument("--no-open", action="store_true", help="No abrir el navegador.")
+    parser.add_argument("--no-open", action="store_true", help="Do not open the browser.")
     args = parser.parse_args()
 
     try:
         server = make_server(args.runs, args.host, args.port)
     except OSError as err:
-        parser.exit(1, f"No se puede usar el puerto {args.port} ({err.strerror}). Prueba con --port.\n")
+        parser.exit(1, f"Port {args.port} is unavailable ({err.strerror}). Try --port.\n")
     url = f"http://localhost:{server.server_address[1]}"
-    print(f"Cuaderno abierto en {url}  (Ctrl+C para cerrarlo)")
+    print(f"Viewer running at {url}  (Ctrl+C to stop)")
     if not server.RequestHandlerClass.simulator.available:
-        print("Sin imágenes del juego: compila el motor con `python scripts/build_engine.py`.")
+        print("No game footage: build the engine with `python scripts/build_engine.py`.")
     if not args.no_open:
         webbrowser.open(url)
     try:

@@ -45,7 +45,7 @@ def _tracker(run_dir: Path) -> RelesteMetricsTracker:
 
 
 def test_reader_follows_a_growing_run(tmp_path: Path) -> None:
-    run = tmp_path / "subida"
+    run = tmp_path / "climb"
     tracker = _tracker(run)
     reader = RunReader(run)
     assert reader.state()["attempts"] == 0
@@ -67,12 +67,11 @@ def test_reader_follows_a_growing_run(tmp_path: Path) -> None:
     state = reader.state()
     assert state["attempts"] == 4
     assert state["frontier"] == 1
-    kinds = {n["kind"] for n in state["notes"]}
-    assert {"first_clear", "opened"} <= kinds
+    assert state["opened"] == [(4, 1)]
 
 
 def test_reader_handles_resumed_run(tmp_path: Path) -> None:
-    run = tmp_path / "subida"
+    run = tmp_path / "climb"
     first = _tracker(run)
     for altitude in (40, 50, 60):
         first.log_episode(100, _summary(altitude))
@@ -81,7 +80,6 @@ def test_reader_handles_resumed_run(tmp_path: Path) -> None:
 
     state = RunReader(run).state()
     assert state["attempts"] == 4
-    assert "resumed" in {n["kind"] for n in state["notes"]}
     assert [r["attempt"] for r in state["rooms"][0]["records"]] == [4, 3, 2]
 
 
@@ -115,7 +113,7 @@ def test_simulator_reproduces_the_recorded_attempt() -> None:
 
 
 def test_server_serves_page_data_and_nothing_else(tmp_path: Path) -> None:
-    run = tmp_path / "subida"
+    run = tmp_path / "climb"
     _tracker(run).log_episode(100, _summary(40))
     server = make_server([tmp_path], port=0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -44,7 +44,7 @@ releste-watch = "releste.viewer.server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"releste.viewer" = ["static/*", "static/fonts/*"]
+"releste.viewer" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
