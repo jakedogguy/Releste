@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import platform
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,7 +167,13 @@ class CelesteCEngine:
     def __init__(self, lib_path: Path | None = None, gfx_bmp_path: Path | None = None) -> None:
         pkg_dir = Path(__file__).resolve().parent
         repo_root = pkg_dir.parent.parent.parent
-        self.lib_path = lib_path or (pkg_dir / "libreleste.so")
+        sys_name = platform.system()
+        lib_name = (
+            "libreleste.dll"
+            if sys_name == "Windows"
+            else ("libreleste.dylib" if sys_name == "Darwin" else "libreleste.so")
+        )
+        self.lib_path = lib_path or (pkg_dir / lib_name)
         if not self.lib_path.exists():
             raise FileNotFoundError(
                 f"Native engine not found at {self.lib_path}. "
